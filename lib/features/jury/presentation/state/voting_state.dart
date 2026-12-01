@@ -85,10 +85,21 @@ class VotingFormState {
       .where((c) => !c.hasVoted && c.id != activeCategoryId)
       .firstOrNull;
 
-  /// Proyectos de la categoría activa (todos si el backend no envía categorías).
-  List<FairProjectModel> get visibleProjects => categories.isEmpty
-      ? projects
-      : projects.where((p) => p.categoryId == activeCategoryId).toList();
+  /// Indica si existe empate en el 1er lugar por rúbrica en la categoría activa.
+  bool get tieBreakerActive => categories.isEmpty
+      ? false
+      : (activeCategory?.tieBreakerActive ?? false);
+
+  /// Proyectos votables: solo los empatados en el 1er puesto si hay desempate.
+  List<FairProjectModel> get visibleProjects {
+    final categoryProjects = categories.isEmpty
+        ? projects
+        : projects.where((p) => p.categoryId == activeCategoryId).toList();
+    final tied = activeCategory?.tiedProjects ?? const [];
+    if (!tieBreakerActive || tied.isEmpty) return categoryProjects;
+    final tiedIds = tied.map((t) => t.projectId).toSet();
+    return categoryProjects.where((p) => tiedIds.contains(p.id)).toList();
+  }
 
   /// Progreso de rúbricas de la categoría activa.
   CategoryRubricProgress? get activeCategoryProgress =>
@@ -166,6 +177,7 @@ class VotingFormState {
             categoryProgress.values.every((p) => p.allSubmitted);
 
     return baseCanVote &&
+        tieBreakerActive &&
         rubricsComplete &&
         !submitting &&
         !requiresStatusRefresh &&

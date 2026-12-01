@@ -12,6 +12,8 @@ import 'package:campusvote_flutter/features/jury/presentation/state/jury_state.d
     show CategoryRubricProgress;
 import 'package:campusvote_flutter/features/jury/presentation/providers/fairs/jury_fair_providers.dart'
     show categoryRubricProgressProvider;
+import 'package:campusvote_flutter/features/jury/presentation/providers/jury_voting_status_provider.dart'
+    show juryVotingStatusProvider;
 
 /// Accesos a progreso y votación oficial.
 ///
@@ -29,6 +31,8 @@ class FairActionsBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final copy = SettingsCopy.of(context);
     final progressAsync = ref.watch(categoryRubricProgressProvider(fairId));
+    final votingStatus = ref.watch(juryVotingStatusProvider(fairId)).valueOrNull;
+    final hasActiveTie = votingStatus?.categories.any((c) => c.tieBreakerActive) ?? false;
 
     return progressAsync.when(
       loading: () => _LoadingActionsBar(copy: copy, fairId: fairId),
@@ -43,6 +47,7 @@ class FairActionsBar extends ConsumerWidget {
         fairId: fairId,
         locked: locked,
         categoryProgress: categoryProgress,
+        hasActiveTie: hasActiveTie,
       ),
     );
   }
@@ -135,12 +140,14 @@ class _ActionsBarContent extends StatelessWidget {
     required this.fairId,
     required this.locked,
     required this.categoryProgress,
+    required this.hasActiveTie,
   });
 
   final SettingsCopy copy;
   final String fairId;
   final bool locked;
   final Map<String, CategoryRubricProgress> categoryProgress;
+  final bool hasActiveTie;
 
   @override
   Widget build(BuildContext context) {
@@ -175,9 +182,13 @@ class _ActionsBarContent extends StatelessWidget {
           : copy.t('Sin rúbricas completadas para votar');
       voteIcon = PhosphorIconsRegular.lockSimple;
       voteOnPressed = null;
+    } else if (!hasActiveTie) {
+      voteLabel = copy.t('Sin empate (ganador por rúbrica)');
+      voteIcon = PhosphorIconsRegular.checkCircle;
+      voteOnPressed = () => context.push('/jury/fair/$fairId/vote');
     } else {
-      voteLabel = copy.t('Votación oficial');
-      voteIcon = PhosphorIconsRegular.checkSquareOffset;
+      voteLabel = copy.t('Votación de desempate');
+      voteIcon = PhosphorIconsRegular.warning;
       voteOnPressed = () => context.push('/jury/fair/$fairId/vote');
     }
 

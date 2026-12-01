@@ -1,23 +1,61 @@
 import 'common.dart';
 
+/// Proyecto empatado en el 1er lugar por puntaje de rúbrica.
+class TiedProjectModel {
+  const TiedProjectModel({
+    required this.projectId,
+    required this.projectName,
+    this.rubricAverage,
+  });
+
+  final String projectId;
+  final String projectName;
+  final double? rubricAverage;
+
+  factory TiedProjectModel.fromJson(Map<String, dynamic> json) =>
+      TiedProjectModel(
+        projectId: parseText(json['project_id']) ?? '',
+        projectName: parseText(json['project_name']) ?? 'Proyecto',
+        rubricAverage: json['rubric_average'] is num
+            ? (json['rubric_average'] as num).toDouble()
+            : null,
+      );
+}
+
 /// `GET /fairs/:fairId/voting/status`.
-/// Categoría asignada al jurado y si ya votó en ella: el jurado elige un
-/// proyecto en CADA categoría que tiene asignada.
+/// Categoría asignada al jurado y estado de desempate por rúbrica.
 class VotingCategory {
   const VotingCategory({
     required this.id,
     required this.name,
+    this.mode = 'STANDARD',
     required this.hasVoted,
+    this.tieBreakerActive = false,
+    this.tiedProjects = const [],
   });
 
   final String id;
   final String name;
+  final String mode;
   final bool hasVoted;
+
+  bool get isHeadToHead => mode == 'HEAD_TO_HEAD';
+  final bool tieBreakerActive;
+  final List<TiedProjectModel> tiedProjects;
 
   factory VotingCategory.fromJson(Map<String, dynamic> json) => VotingCategory(
         id: parseText(json['category_id']) ?? '',
         name: parseText(json['category_name']) ?? 'Categoría',
+        mode: parseText(json['mode']) ?? 'STANDARD',
         hasVoted: json['has_voted'] == true,
+        tieBreakerActive: json['tie_breaker_active'] == true,
+        tiedProjects: [
+          for (final p in json['tied_projects'] is List
+              ? json['tied_projects'] as List
+              : const [])
+            if (p is Map)
+              TiedProjectModel.fromJson(Map<String, dynamic>.from(p)),
+        ],
       );
 }
 
@@ -44,7 +82,14 @@ class VotingStatusModel {
     final updated = [
       for (final c in categories)
         c.id == categoryId
-            ? VotingCategory(id: c.id, name: c.name, hasVoted: true)
+            ? VotingCategory(
+                id: c.id,
+                name: c.name,
+                mode: c.mode,
+                hasVoted: true,
+                tieBreakerActive: c.tieBreakerActive,
+                tiedProjects: c.tiedProjects,
+              )
             : c,
     ];
     return VotingStatusModel(

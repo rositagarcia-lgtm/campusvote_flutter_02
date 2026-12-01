@@ -228,6 +228,31 @@ class _VotingBodyState extends State<VotingBody> {
                   isLoading: state.loading,
                 ),
               ],
+              if (!state.evaluationsLoading &&
+                  status.windowOpen &&
+                  !state.hasVoted &&
+                  !state.tieBreakerActive) ...[
+                const SizedBox(height: AppSpacing.m),
+                const NoticeBanner(
+                  message:
+                      'No hay empate en el primer lugar por puntaje de rúbrica. El ganador se define directamente por la rúbrica y la votación no es necesaria.',
+                  tone: AppTone.info,
+                  icon: PhosphorIconsRegular.checkCircle,
+                  liveRegion: true,
+                ),
+              ] else if (!state.evaluationsLoading &&
+                  status.windowOpen &&
+                  !state.hasVoted &&
+                  state.tieBreakerActive) ...[
+                const SizedBox(height: AppSpacing.m),
+                const NoticeBanner(
+                  message:
+                      'Empate en el primer lugar por puntaje de rúbrica. Elige uno de los proyectos empatados para desempatar.',
+                  tone: AppTone.warning,
+                  icon: PhosphorIconsRegular.warning,
+                  liveRegion: true,
+                ),
+              ],
               if (state.evaluationsLoading) ...[
                 const SizedBox(height: AppSpacing.m),
                 const NoticeBanner(

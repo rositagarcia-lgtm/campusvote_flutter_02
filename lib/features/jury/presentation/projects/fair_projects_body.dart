@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_dimensions.dart';
@@ -47,8 +48,17 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
   Widget build(BuildContext context) {
     // El progreso alimenta el banner superior sin pedir un endpoint extra.
     final progress = ref.watch(juryProgressProvider(widget.fairId));
-    final votingStatus = ref.watch(juryVotingStatusProvider(widget.fairId)).asData?.value;
-    final isHeadToHead = votingStatus?.categories.any((c) => c.isHeadToHead) ?? false;
+    final votingStatus =
+        ref.watch(juryVotingStatusProvider(widget.fairId)).asData?.value;
+    final headToHeadCategory =
+        votingStatus?.categories.where((c) => c.isHeadToHead).firstOrNull;
+    final headToHeadProjects = headToHeadCategory == null
+        ? const <FairProjectModel>[]
+        : widget.projects
+            .where((project) =>
+                project.categoryId == headToHeadCategory.id &&
+                project.status == 'APPROVED')
+            .toList(growable: false);
     final evaluations = ref.watch(myEvaluationsProvider(widget.fairId));
     final assignments = ref.watch(juryDashboardProvider).asData?.value;
     final fairName = fairNameForFairId(
@@ -58,6 +68,9 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
     final theme = Theme.of(context);
     final assignment = ref.watch(juryFairAssignmentProvider(widget.fairId));
     final preview = assignment?.phase == JuryPhase.preview;
+    final canEvaluateDirectly = !preview &&
+        progress.hasValue &&
+        progress.requireValue.declaration != null;
     // Paso obligatorio: sin declaración de imparcialidad no hay rúbrica ni
     // voto (el backend también lo exige).
     final needsDeclaration = !preview &&
@@ -132,15 +145,21 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
           ],
           const SizedBox(height: AppSpacing.xl),
           SectionHeader(
-            label: isHeadToHead ? 'COMPETENCIA DIRECTA · 2 GRUPOS' : 'TU CATEGORÍA',
-            title: isHeadToHead ? 'Duelo 1 vs 1' : 'Proyectos aprobados',
+            label: headToHeadCategory != null
+                ? 'COMPETENCIA DIRECTA · 2 GRUPOS'
+                : 'TU CATEGORÍA',
+            title: headToHeadCategory != null
+                ? 'Duelo 1 vs 1'
+                : 'Proyectos aprobados',
           ),
-          if (isHeadToHead && widget.projects.isNotEmpty) ...[
+          if (headToHeadCategory != null) ...[
             const SizedBox(height: AppSpacing.m),
             _HeadToHeadMatchupCard(
-              projects: widget.projects,
+              fairId: widget.fairId,
+              projects: headToHeadProjects,
               submittedIds: submittedIds,
               known: known,
+              canEvaluateDirectly: canEvaluateDirectly,
             ),
           ],
           const SizedBox(height: AppSpacing.m),
@@ -233,20 +252,20 @@ class _FiltersSlot extends StatelessWidget {
   }
 }
 
-
-
-
-
 class _HeadToHeadMatchupCard extends StatelessWidget {
   const _HeadToHeadMatchupCard({
+    required this.fairId,
     required this.projects,
     required this.submittedIds,
     required this.known,
+    required this.canEvaluateDirectly,
   });
 
+  final String fairId;
   final List<FairProjectModel> projects;
   final Set<String> submittedIds;
   final bool known;
+  final bool canEvaluateDirectly;
 
   @override
   Widget build(BuildContext context) {
@@ -260,7 +279,8 @@ class _HeadToHeadMatchupCard extends StatelessWidget {
           child: Container(
             padding: const EdgeInsets.all(AppSpacing.m),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.4),
+              color: theme.colorScheme.surfaceContainerHighest
+                  .withValues(alpha: 0.4),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(color: theme.colorScheme.outlineVariant),
             ),
@@ -325,6 +345,25 @@ class _HeadToHeadMatchupCard extends StatelessWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: AppSpacing.xs),
+              TextButton.icon(
+                onPressed: () => context.push(
+                  canEvaluateDirectly
+                      ? '/jury/fair/$fairId/project/${project.id}/rubric'
+                      : '/jury/fair/$fairId/project/${project.id}',
+                ),
+                icon: Icon(
+                  canEvaluateDirectly
+                      ? PhosphorIconsRegular.notePencil
+                      : PhosphorIconsRegular.arrowRight,
+                  size: 16,
+                ),
+                label: Text(
+                  canEvaluateDirectly
+                      ? (evaluated ? 'Ver rúbrica' : 'Evaluar rúbrica')
+                      : 'Abrir proyecto',
+                ),
+              ),
             ],
           ),
         ),

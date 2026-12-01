@@ -37,6 +37,12 @@ class VotingSubmitBar extends StatelessWidget {
     if (state.evaluationsLoading) {
       label = copy.t('Cargando evaluaciones...');
       icon = PhosphorIconsRegular.arrowClockwise;
+    } else if (!state.tieBreakerActive) {
+      label = copy.t('Sin empate: el ganador se define por rúbrica');
+      icon = PhosphorIconsRegular.checkCircle;
+    } else if (!state.tieProjectsReady) {
+      label = copy.t('No se pudieron confirmar los proyectos empatados');
+      icon = PhosphorIconsRegular.warning;
     } else if (state.selectedProjectId == null) {
       label = copy.t('Selecciona un proyecto para continuar');
     } else if (!state.activeCategoryAllRubricsSubmitted) {

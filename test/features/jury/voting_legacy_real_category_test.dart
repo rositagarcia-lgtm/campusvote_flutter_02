@@ -64,7 +64,7 @@ class _LegacyRealCategoryRepo implements JuryRepository {
 }
 
 void main() {
-  test('el voto legacy funciona aunque el proyecto traiga category_id real',
+  test('el estado legacy sin empate activo no permite emitir un voto',
       () async {
     final container = ProviderContainer(overrides: [
       juryRepositoryProvider.overrideWithValue(_LegacyRealCategoryRepo()),
@@ -77,6 +77,7 @@ void main() {
     final state = container.read(votingFormProvider('f-1'));
     expect(state.errorMessage, isNull);
     expect(state.categoryProgress.keys, ['cat-real']);
-    expect(state.canVote, isTrue);
+    expect(state.visibleProjects.map((project) => project.id), ['proyecto-1']);
+    expect(state.canVote, isFalse);
   });
 }

@@ -31,11 +31,17 @@ class FairActionsBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final copy = SettingsCopy.of(context);
     final progressAsync = ref.watch(categoryRubricProgressProvider(fairId));
-    final votingStatus = ref.watch(juryVotingStatusProvider(fairId)).valueOrNull;
-    final hasActiveTie = votingStatus?.categories.any((c) => c.tieBreakerActive) ?? false;
+    final votingStatusAsync = ref.watch(juryVotingStatusProvider(fairId));
+    final votingStatus = votingStatusAsync.valueOrNull;
+    final hasActiveTie =
+        votingStatus?.categories.any((c) => c.tieBreakerActive);
 
     return progressAsync.when(
-      loading: () => _LoadingActionsBar(copy: copy, fairId: fairId),
+      loading: () => _LoadingActionsBar(
+        copy: copy,
+        fairId: fairId,
+        locked: locked,
+      ),
       error: (_, __) => _ErrorActionsBar(
         copy: copy,
         fairId: fairId,
@@ -48,16 +54,24 @@ class FairActionsBar extends ConsumerWidget {
         locked: locked,
         categoryProgress: categoryProgress,
         hasActiveTie: hasActiveTie,
+        tieStatusFailed: votingStatusAsync.hasError,
+        onRetryVotingStatus: () =>
+            ref.invalidate(juryVotingStatusProvider(fairId)),
       ),
     );
   }
 }
 
 class _LoadingActionsBar extends StatelessWidget {
-  const _LoadingActionsBar({required this.copy, required this.fairId});
+  const _LoadingActionsBar({
+    required this.copy,
+    required this.fairId,
+    required this.locked,
+  });
 
   final SettingsCopy copy;
   final String fairId;
+  final bool locked;
 
   @override
   Widget build(BuildContext context) {
@@ -72,8 +86,12 @@ class _LoadingActionsBar extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.s),
         AppButton(
-          label: copy.t('Verificando rúbricas...'),
-          icon: PhosphorIconsRegular.arrowClockwise,
+          label: copy.t(
+            locked ? 'Votación (firma primero)' : 'Verificando rúbricas...',
+          ),
+          icon: locked
+              ? PhosphorIconsRegular.lockSimple
+              : PhosphorIconsRegular.arrowClockwise,
           dense: true,
           onPressed: null,
         ),
@@ -141,13 +159,17 @@ class _ActionsBarContent extends StatelessWidget {
     required this.locked,
     required this.categoryProgress,
     required this.hasActiveTie,
+    required this.tieStatusFailed,
+    required this.onRetryVotingStatus,
   });
 
   final SettingsCopy copy;
   final String fairId;
   final bool locked;
   final Map<String, CategoryRubricProgress> categoryProgress;
-  final bool hasActiveTie;
+  final bool? hasActiveTie;
+  final bool tieStatusFailed;
+  final VoidCallback onRetryVotingStatus;
 
   @override
   Widget build(BuildContext context) {
@@ -182,7 +204,15 @@ class _ActionsBarContent extends StatelessWidget {
           : copy.t('Sin rúbricas completadas para votar');
       voteIcon = PhosphorIconsRegular.lockSimple;
       voteOnPressed = null;
-    } else if (!hasActiveTie) {
+    } else if (hasActiveTie == null && tieStatusFailed) {
+      voteLabel = copy.t('No se pudo verificar el empate');
+      voteIcon = PhosphorIconsRegular.warning;
+      voteOnPressed = onRetryVotingStatus;
+    } else if (hasActiveTie == null) {
+      voteLabel = copy.t('Verificando estado del empate...');
+      voteIcon = PhosphorIconsRegular.arrowClockwise;
+      voteOnPressed = null;
+    } else if (hasActiveTie == false) {
       voteLabel = copy.t('Sin empate (ganador por rúbrica)');
       voteIcon = PhosphorIconsRegular.checkCircle;
       voteOnPressed = () => context.push('/jury/fair/$fairId/vote');

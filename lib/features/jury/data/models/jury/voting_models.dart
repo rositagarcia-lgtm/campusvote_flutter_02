@@ -46,7 +46,9 @@ class VotingCategory {
   factory VotingCategory.fromJson(Map<String, dynamic> json) => VotingCategory(
         id: parseText(json['category_id']) ?? '',
         name: parseText(json['category_name']) ?? 'Categoría',
-        mode: parseText(json['mode']) ?? 'STANDARD',
+        mode: parseText(json['mode']) == 'HEAD_TO_HEAD'
+            ? 'HEAD_TO_HEAD'
+            : 'STANDARD',
         hasVoted: json['has_voted'] == true,
         tieBreakerActive: json['tie_breaker_active'] == true,
         tiedProjects: [

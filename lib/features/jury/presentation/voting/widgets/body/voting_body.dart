@@ -245,13 +245,33 @@ class _VotingBodyState extends State<VotingBody> {
                   !state.hasVoted &&
                   state.tieBreakerActive) ...[
                 const SizedBox(height: AppSpacing.m),
-                const NoticeBanner(
-                  message:
-                      'Empate en el primer lugar por puntaje de rúbrica. Elige uno de los proyectos empatados para desempatar.',
-                  tone: AppTone.warning,
-                  icon: PhosphorIconsRegular.warning,
-                  liveRegion: true,
-                ),
+                if (state.tieProjectsReady)
+                  const NoticeBanner(
+                    message:
+                        'Empate en el primer lugar por puntaje de rúbrica. Elige uno de los proyectos empatados para desempatar.',
+                    tone: AppTone.warning,
+                    icon: PhosphorIconsRegular.warning,
+                    liveRegion: true,
+                  )
+                else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const NoticeBanner(
+                        message:
+                            'El empate está activo, pero no se pudieron confirmar los proyectos empatados. Actualiza el estado antes de votar.',
+                        tone: AppTone.danger,
+                        icon: PhosphorIconsRegular.warning,
+                        liveRegion: true,
+                      ),
+                      TextButton.icon(
+                        onPressed:
+                            state.loading ? null : controller.refreshStatus,
+                        icon: const Icon(PhosphorIconsRegular.arrowClockwise),
+                        label: const Text('Actualizar estado'),
+                      ),
+                    ],
+                  ),
               ],
               if (state.evaluationsLoading) ...[
                 const SizedBox(height: AppSpacing.m),
@@ -285,6 +305,4 @@ class _VotingBodyState extends State<VotingBody> {
     final locale = Localizations.localeOf(context).toLanguageTag();
     return DateFormat.yMd(locale).add_Hm().format(local);
   }
-
-
 }

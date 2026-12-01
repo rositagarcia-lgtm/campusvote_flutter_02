@@ -13,7 +13,8 @@ FairProjectModel _project(String id, String status, {String? categoryId}) =>
       'name': 'Proyecto $id',
       'description': '',
       'status': status,
-      if (categoryId != null) 'category': {'id': categoryId, 'name': categoryId},
+      if (categoryId != null)
+        'category': {'id': categoryId, 'name': categoryId},
     });
 
 /// Repositorio con 2 páginas de proyectos (limit 2, total 3).
@@ -25,7 +26,18 @@ class _Repo implements JuryRepository {
         'fair_status': 'OPEN',
         'has_voted': false,
         'voting_window': 'OPEN',
-        // No categories for legacy backend compatibility
+        'categories': [
+          {
+            'category_id': 'default',
+            'category_name': 'Categoría',
+            'has_voted': false,
+            'tie_breaker_active': true,
+            'tied_projects': [
+              {'project_id': 'a', 'project_name': 'Proyecto a'},
+              {'project_id': 'c', 'project_name': 'Proyecto c'},
+            ],
+          },
+        ],
       });
 
   @override
@@ -74,8 +86,9 @@ class _Repo implements JuryRepository {
     ];
     final start = (page - 1) * limit;
     final end = start + limit;
-    final pageItems = items.getRange(start, end.clamp(0, items.length)).toList();
-    
+    final pageItems =
+        items.getRange(start, end.clamp(0, items.length)).toList();
+
     return PaginatedResult(
       items: pageItems,
       total: items.length,

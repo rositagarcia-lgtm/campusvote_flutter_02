@@ -27,12 +27,24 @@ class _VoteRepo implements JuryRepository {
           {
             'category_id': 'first',
             'category_name': 'Tecnología',
-            'has_voted': firstVoted
+            'has_voted': firstVoted,
+            'mode': 'HEAD_TO_HEAD',
+            'tie_breaker_active': true,
+            'tied_projects': [
+              {'project_id': 'p1', 'project_name': 'Motor eléctrico'},
+              {'project_id': 'p3', 'project_name': 'Motor solar'},
+            ],
           },
           {
             'category_id': 'second',
             'category_name': 'Ciencias',
-            'has_voted': false
+            'has_voted': false,
+            'mode': 'HEAD_TO_HEAD',
+            'tie_breaker_active': true,
+            'tied_projects': [
+              {'project_id': 'p2', 'project_name': 'Huerto'},
+              {'project_id': 'p4', 'project_name': 'Compostera'},
+            ],
           },
         ],
       });
@@ -51,9 +63,25 @@ class _VoteRepo implements JuryRepository {
               categoryId: 'first',
               categoryName: 'Tecnología'),
           const FairProjectModel(
+              id: 'p3',
+              fairId: 'f1',
+              name: 'Motor solar',
+              description: '',
+              status: 'APPROVED',
+              categoryId: 'first',
+              categoryName: 'Tecnología'),
+          const FairProjectModel(
               id: 'p2',
               fairId: 'f1',
               name: 'Huerto',
+              description: '',
+              status: 'APPROVED',
+              categoryId: 'second',
+              categoryName: 'Ciencias'),
+          const FairProjectModel(
+              id: 'p4',
+              fairId: 'f1',
+              name: 'Compostera',
               description: '',
               status: 'APPROVED',
               categoryId: 'second',
@@ -75,9 +103,13 @@ class _VoteRepo implements JuryRepository {
           JuryEvaluationSummaryModel(
               id: 'e1', fairId: 'f1', projectId: 'p1', submitted: true),
           JuryEvaluationSummaryModel(
+              id: 'e3', fairId: 'f1', projectId: 'p3', submitted: true),
+          JuryEvaluationSummaryModel(
               id: 'e2', fairId: 'f1', projectId: 'p2', submitted: true),
+          JuryEvaluationSummaryModel(
+              id: 'e4', fairId: 'f1', projectId: 'p4', submitted: true),
         ],
-        total: 2,
+        total: 4,
         page: page,
         limit: limit,
       );

@@ -25,6 +25,12 @@ class _VotingRepo implements JuryRepository {
             'category_id': 'cat-1',
             'category_name': 'Tecnología',
             'has_voted': false,
+            'mode': 'HEAD_TO_HEAD',
+            'tie_breaker_active': true,
+            'tied_projects': [
+              {'project_id': 'p1', 'project_name': 'Proyecto p1'},
+              {'project_id': 'p2', 'project_name': 'Proyecto p2'},
+            ],
           },
         ],
       });

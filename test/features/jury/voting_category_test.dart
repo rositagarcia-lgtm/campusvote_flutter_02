@@ -10,7 +10,8 @@ FairProjectModel _project(String id, String category) =>
       'category': {'id': category, 'name': category},
     });
 
-CategoryRubricProgress _progress(String categoryId, {int total = 1, int completed = 1}) =>
+CategoryRubricProgress _progress(String categoryId,
+        {int total = 1, int completed = 1}) =>
     CategoryRubricProgress(
       categoryId: categoryId,
       totalProjects: total,
@@ -18,7 +19,8 @@ CategoryRubricProgress _progress(String categoryId, {int total = 1, int complete
       pendingRubricProjectIds: completed == total ? [] : ['pending'],
     );
 
-Map<String, CategoryRubricProgress> _progressMap(String categoryId, {int total = 1, int completed = 1}) =>
+Map<String, CategoryRubricProgress> _progressMap(String categoryId,
+        {int total = 1, int completed = 1}) =>
     {categoryId: _progress(categoryId, total: total, completed: completed)};
 
 void main() {
@@ -28,7 +30,16 @@ void main() {
     'voting_window': 'OPEN',
     'has_voted': false,
     'categories': [
-      {'category_id': 'tec', 'category_name': 'Tecnología', 'has_voted': false},
+      {
+        'category_id': 'tec',
+        'category_name': 'Tecnología',
+        'has_voted': false,
+        'tie_breaker_active': true,
+        'tied_projects': [
+          {'project_id': 'a', 'project_name': 'Proyecto a'},
+          {'project_id': 'a2', 'project_name': 'Proyecto a2'},
+        ],
+      },
     ],
   });
 
@@ -37,11 +48,16 @@ void main() {
       loading: false,
       status: status,
       activeCategoryId: 'tec',
-      projects: [_project('a', 'tec'), _project('b', 'cien')],
+      projects: [
+        _project('a', 'tec'),
+        _project('a2', 'tec'),
+        _project('not-tied', 'tec'),
+        _project('b', 'cien'),
+      ],
       evaluationsLoading: false,
-      categoryProgress: _progressMap('tec'),
+      categoryProgress: _progressMap('tec', total: 3, completed: 3),
     );
-    expect(state.visibleProjects.map((p) => p.id), ['a']);
+    expect(state.visibleProjects.map((p) => p.id), ['a', 'a2']);
     expect(state.canVote, isTrue);
     expect(state.activeCategory!.name, 'Tecnología');
   });
@@ -70,12 +86,22 @@ void main() {
         {
           'category_id': 'tec',
           'category_name': 'Tecnología',
-          'has_voted': false
+          'has_voted': false,
+          'tie_breaker_active': true,
+          'tied_projects': [
+            {'project_id': 'a', 'project_name': 'Proyecto a'},
+            {'project_id': 'a2', 'project_name': 'Proyecto a2'},
+          ],
         },
         {
           'category_id': 'cien',
           'category_name': 'Ciencias',
-          'has_voted': false
+          'has_voted': false,
+          'tie_breaker_active': true,
+          'tied_projects': [
+            {'project_id': 'b', 'project_name': 'Proyecto b'},
+            {'project_id': 'b2', 'project_name': 'Proyecto b2'},
+          ],
         },
       ],
     });
@@ -87,11 +113,13 @@ void main() {
       activeCategoryId: 'tec',
       projects: [
         _project('a', 'tec'),
+        _project('a2', 'tec'),
         _project('b', 'cien'),
-        _project('c', 'arte')
+        _project('b2', 'cien'),
+        _project('c', 'arte'),
       ],
       evaluationsLoading: false,
-      categoryProgress: _progressMap('tec'),
+      categoryProgress: _progressMap('tec', total: 2),
     );
     expect(afterFirst.hasVoted, isFalse);
     expect(state.canVote, isFalse);
@@ -103,9 +131,9 @@ void main() {
       activeCategoryId: 'cien',
       projects: state.projects,
       evaluationsLoading: false,
-      categoryProgress: _progressMap('cien'),
+      categoryProgress: _progressMap('cien', total: 2, completed: 2),
     );
-    expect(inCiencias.visibleProjects.map((p) => p.id), ['b']);
+    expect(inCiencias.visibleProjects.map((p) => p.id), ['b', 'b2']);
     expect(inCiencias.canVote, isTrue);
   });
 }

@@ -73,8 +73,6 @@ class VotingFormState {
   /// Mientras true, se bloquea la votación por seguridad (fail-safe).
   final bool evaluationsLoading;
 
-
-
   List<VotingCategory> get categories => status?.categories ?? const [];
 
   VotingCategory? get activeCategory =>
@@ -86,9 +84,8 @@ class VotingFormState {
       .firstOrNull;
 
   /// Indica si existe empate en el 1er lugar por rúbrica en la categoría activa.
-  bool get tieBreakerActive => categories.isEmpty
-      ? false
-      : (activeCategory?.tieBreakerActive ?? false);
+  bool get tieBreakerActive =>
+      categories.isEmpty ? false : (activeCategory?.tieBreakerActive ?? false);
 
   /// Proyectos votables: solo los empatados en el 1er puesto si hay desempate.
   List<FairProjectModel> get visibleProjects {
@@ -96,16 +93,27 @@ class VotingFormState {
         ? projects
         : projects.where((p) => p.categoryId == activeCategoryId).toList();
     final tied = activeCategory?.tiedProjects ?? const [];
-    if (!tieBreakerActive || tied.isEmpty) return categoryProjects;
+    if (!tieBreakerActive) return categoryProjects;
+    if (tied.isEmpty) return const [];
     final tiedIds = tied.map((t) => t.projectId).toSet();
     return categoryProjects.where((p) => tiedIds.contains(p.id)).toList();
+  }
+
+  /// Un empate requiere al menos dos IDs y que todos estén presentes en la
+  /// categoría asignada. En HEAD_TO_HEAD deben ser exactamente dos.
+  bool get tieProjectsReady {
+    final category = activeCategory;
+    final tiedIds =
+        (category?.tiedProjects ?? const []).map((p) => p.projectId).toSet();
+    return tieBreakerActive &&
+        tiedIds.length >= 2 &&
+        (category?.isHeadToHead != true || tiedIds.length == 2) &&
+        visibleProjects.length == tiedIds.length;
   }
 
   /// Progreso de rúbricas de la categoría activa.
   CategoryRubricProgress? get activeCategoryProgress =>
       activeCategoryId != null ? categoryProgress[activeCategoryId!] : null;
-
-
 
   /// ¿Todas las rúbricas de la categoría activa están finalizadas (submitted)?
   bool get activeCategoryAllRubricsSubmitted =>
@@ -177,7 +185,7 @@ class VotingFormState {
             categoryProgress.values.every((p) => p.allSubmitted);
 
     return baseCanVote &&
-        tieBreakerActive &&
+        tieProjectsReady &&
         rubricsComplete &&
         !submitting &&
         !requiresStatusRefresh &&

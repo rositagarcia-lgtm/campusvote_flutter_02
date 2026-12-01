@@ -7,12 +7,9 @@ import '../../../../domain/repositories/jury_repository.dart';
 import '../../data/jury_dependencies.dart'
     show alreadyVotedMessage, describeJuryError, juryRepositoryProvider;
 import '../../../state/jury_state.dart';
-import '../../progress/jury_progress_provider.dart'
-    show juryProgressProvider;
-import '../../../../../../core/feedback/app_haptics.dart'
-    show AppHaptics;
-import '../../../../../../core/analytics/app_analytics.dart'
-    show AppAnalytics;
+import '../../progress/jury_progress_provider.dart' show juryProgressProvider;
+import '../../../../../../core/feedback/app_haptics.dart' show AppHaptics;
+import '../../../../../../core/analytics/app_analytics.dart' show AppAnalytics;
 import 'voting_progress_calculator.dart'
     show calculateCategoryProgress, extractMyScores;
 
@@ -114,8 +111,9 @@ class VotingFormController extends StateNotifier<VotingFormState> {
       categories: status.categories,
     );
     // Si ya votó, la lista de proyectos no debe tapar el comprobante.
-    final hideSideError =
-        status.hasVoted || sideError == null || sideError == alreadyVotedMessage;
+    final hideSideError = status.hasVoted ||
+        sideError == null ||
+        sideError == alreadyVotedMessage;
 
     state = state.copyWith(
       loading: false,
@@ -210,7 +208,10 @@ class VotingFormController extends StateNotifier<VotingFormState> {
   }
 
   void select(String projectId) {
-    if (!state.canVote) return;
+    if (!state.canVote ||
+        !state.visibleProjects.any((project) => project.id == projectId)) {
+      return;
+    }
     state = state.copyWith(selectedProjectId: projectId, clearError: true);
   }
 
@@ -218,7 +219,11 @@ class VotingFormController extends StateNotifier<VotingFormState> {
   /// y solo se rearma con un 2xx o un error no terminal.
   Future<bool> submit() async {
     final projectId = state.selectedProjectId;
-    if (!state.canVote || projectId == null) return false;
+    if (!state.canVote ||
+        projectId == null ||
+        !state.visibleProjects.any((project) => project.id == projectId)) {
+      return false;
+    }
     state = state.copyWith(submitting: true, clearError: true);
     try {
       final receipt =

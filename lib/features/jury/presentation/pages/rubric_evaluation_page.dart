@@ -21,6 +21,7 @@ import '../../../student_projects/presentation/widgets/project_visuals.dart';
 import '../../data/models/jury_models.dart';
 import '../providers/jury_providers.dart';
 import '../providers/jury_state.dart';
+import '../providers/jury_voting_status_provider.dart';
 import '../widgets/project_status_chip.dart';
 import '../widgets/rubric_form_widgets.dart';
 import '../widgets/rubric_matrix_view.dart';
@@ -78,14 +79,78 @@ class _RubricEvaluationPageState extends ConsumerState<RubricEvaluationPage>
     ref.read(rubricFormProvider(_args).notifier).load();
   }
 
+  Future<void> _finalizeRubric({required bool returnToList}) async {
+    final confirmed = await confirmRubricSaveDialog(context);
+    if (!confirmed || !mounted) return;
+
+    final saved = await ref.read(rubricFormProvider(_args).notifier).save(
+          finalize: true,
+        );
+    if (!saved || !mounted) return;
+
+    try {
+      ref.invalidate(juryProgressProvider(widget.fairId));
+      ref.invalidate(myEvaluationsProvider(widget.fairId));
+      ref.invalidate(categoryRubricProgressProvider(widget.fairId));
+      ref.invalidate(juryVotingStatusProvider(widget.fairId));
+      final progressFuture =
+          ref.read(juryProgressProvider(widget.fairId).future);
+      final evaluationsFuture =
+          ref.read(myEvaluationsProvider(widget.fairId).future);
+      final projectsFuture =
+          ref.read(fairProjectsProvider(widget.fairId).future);
+      final progress = await progressFuture;
+      final evaluations = await evaluationsFuture;
+      final projects = await projectsFuture;
+      if (!mounted) return;
+
+      if (returnToList || progress.isComplete) {
+        context.go('/jury/fair/${widget.fairId}');
+        return;
+      }
+
+      final nextProject = nextPendingRubricProject(
+        projects: projects,
+        evaluations: evaluations,
+        currentProjectId: widget.projectId,
+        expectedPendingCount: progress.pendingProjects,
+      );
+      if (nextProject == null) {
+        context.go('/jury/fair/${widget.fairId}');
+        return;
+      }
+      context.go(
+        '/jury/fair/${widget.fairId}/project/${nextProject.id}/rubric',
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            SettingsCopy.of(context).error(describeJuryError(error)),
+          ),
+        ),
+      );
+      context.go('/jury/fair/${widget.fairId}');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(rubricFormProvider(_args));
     final controller = ref.read(rubricFormProvider(_args).notifier);
+    final progress = ref.watch(juryProgressProvider(widget.fairId)).valueOrNull;
     final listed = ref.watch(fairProjectsProvider(widget.fairId));
     final project = listed.asData?.value
         .where((item) => item.id == widget.projectId)
         .firstOrNull;
+    final categoryVote = ref
+        .watch(juryVotingStatusProvider(widget.fairId))
+        .valueOrNull
+        ?.categories
+        .where((item) => item.id == project?.categoryId)
+        .firstOrNull;
+    final juryProgress = ref.watch(juryProgressProvider(widget.fairId));
     final gate = juryRubricGate(state.errorMessage);
     final fair = ref.watch(juryFairAssignmentProvider(widget.fairId));
 
@@ -94,11 +159,14 @@ class _RubricEvaluationPageState extends ConsumerState<RubricEvaluationPage>
         context,
         title: 'Rúbrica',
         actions: [
-          IconButton(
-            tooltip: SettingsCopy.of(context).t('Votar en esta feria'),
-            icon: const Icon(PhosphorIconsFill.checkSquareOffset),
-            onPressed: () => context.push('/jury/fair/${widget.fairId}/vote'),
-          ),
+          if (categoryVote?.tieBreakerActive == true &&
+              categoryVote?.hasVoted == false &&
+              juryProgress.valueOrNull?.isComplete == true)
+            IconButton(
+              tooltip: SettingsCopy.of(context).t('Votar en el desempate'),
+              icon: const Icon(PhosphorIconsFill.checkSquareOffset),
+              onPressed: () => context.push('/jury/fair/${widget.fairId}/vote'),
+            ),
         ],
       ),
       body: state.loading
@@ -119,6 +187,9 @@ class _RubricEvaluationPageState extends ConsumerState<RubricEvaluationPage>
                   state: state,
                   controller: controller,
                   project: project,
+                  progress: progress,
+                  onFinalize: _finalizeRubric,
+                  onViewList: () => context.push('/jury/fair/${widget.fairId}'),
                 ),
     );
   }
@@ -186,7 +257,8 @@ class _RubricScheduleGate extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                text.t(waiting ? 'Aún no puedes entrar' : 'La feria ya terminó'),
+                text.t(
+                    waiting ? 'Aún no puedes entrar' : 'La feria ya terminó'),
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleLarge?.copyWith(
                   fontFamily: 'serif',
@@ -233,11 +305,17 @@ class _RubricForm extends StatelessWidget {
     required this.state,
     required this.controller,
     required this.project,
+    required this.progress,
+    required this.onFinalize,
+    required this.onViewList,
   });
 
   final RubricFormState state;
   final RubricFormController controller;
   final FairProjectModel? project;
+  final JuryProgressModel? progress;
+  final Future<void> Function({required bool returnToList}) onFinalize;
+  final VoidCallback onViewList;
 
   @override
   Widget build(BuildContext context) {
@@ -310,6 +388,21 @@ class _RubricForm extends StatelessWidget {
                       ProjectGallery(urls: photos),
                       const SizedBox(height: AppSpacing.l),
                     ],
+                    if (progress != null) ...[
+                      RubricProgressChip(
+                        completedProjects: progress!.completedProjects,
+                        totalProjects: progress!.totalProjects,
+                      ),
+                      const SizedBox(height: AppSpacing.m),
+                    ],
+                    AppButton.outlined(
+                      label: SettingsCopy.of(context)
+                          .t('Cambiar proyecto / Ver lista'),
+                      icon: PhosphorIconsRegular.listChecks,
+                      dense: true,
+                      onPressed: onViewList,
+                    ),
+                    const SizedBox(height: AppSpacing.l),
                     if (project?.videoUrl != null) ...[
                       Text(
                         SettingsCopy.of(context).t('VIDEO'),
@@ -325,7 +418,6 @@ class _RubricForm extends StatelessWidget {
                     ],
                     AppMotion.reveal(0, RubricScoreCard(state: state)),
                     const SizedBox(height: AppSpacing.l),
-
                     if (state.submitted)
                       const NoticeBanner(
                         message:
@@ -350,7 +442,8 @@ class _RubricForm extends StatelessWidget {
                     ],
                     evaluation.rubric.name.isEmpty
                         ? Text(
-                            SettingsCopy.of(context).t('Criterios de evaluación'),
+                            SettingsCopy.of(context)
+                                .t('Criterios de evaluación'),
                             style: theme.textTheme.titleMedium
                                 ?.copyWith(fontWeight: FontWeight.w700),
                           )
@@ -372,13 +465,32 @@ class _RubricForm extends StatelessWidget {
           ),
         ),
         if (!state.submitted)
-          RubricActionsBar(
-            state: state,
-            controller: controller,
-          ),
+          _rubricActions(context, progress, state, onFinalize),
       ],
     );
   }
 
-
+  Widget _rubricActions(
+    BuildContext context,
+    JuryProgressModel? progress,
+    RubricFormState state,
+    Future<void> Function({required bool returnToList}) onFinalize,
+  ) {
+    final copy = SettingsCopy.of(context);
+    final plan = RubricSubmissionPlan(
+      completedProjects: progress?.completedProjects ?? 0,
+      totalProjects: progress?.totalProjects ?? 0,
+    );
+    final canPlan = progress != null && progress.totalProjects > 0;
+    final returnsToList = !canPlan;
+    final primaryLabel = plan.primaryLabel(english: copy.isEnglish);
+    return RubricActionsBar(
+      state: state,
+      primaryLabel: primaryLabel,
+      onPrimary: () => onFinalize(returnToList: returnsToList),
+      secondaryLabel:
+          canPlan ? plan.secondaryLabel(english: copy.isEnglish) : null,
+      onSecondary: () => onFinalize(returnToList: true),
+    );
+  }
 }

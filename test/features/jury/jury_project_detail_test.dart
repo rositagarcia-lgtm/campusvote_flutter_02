@@ -13,23 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   testWidgets('muestra proyecto asignado, rúbrica y estado anónimo del voto',
       (tester) async {
-    await tester.binding.setSurfaceSize(const Size(400, 1100));
-    addTearDown(() async => tester.binding.setSurfaceSize(null));
-
-    SharedPreferences.setMockInitialValues({});
-    final storage = await LocalStorage.create();
-
-    await tester.pumpWidget(ProviderScope(
-      overrides: [
-        juryRepositoryProvider.overrideWithValue(_Repository()),
-        localStorageProvider.overrideWithValue(storage),
-      ],
-      child: MaterialApp(
-        theme: AppTheme.light(),
-        home: const JuryProjectDetailPage(fairId: 'f1', projectId: 'p1'),
-      ),
-    ));
-    await tester.pumpAndSettle();
+    await _pumpDetail(tester);
 
     expect(find.text('Robot solar'), findsOneWidget);
     expect(find.text('Stand A-01'), findsOneWidget);
@@ -37,11 +21,50 @@ void main() {
     expect(find.text('Voto de tu categoría'), findsOneWidget);
     expect(find.text('Emitido'), findsOneWidget);
     expect(find.textContaining('El voto es anónimo'), findsOneWidget);
+    expect(find.text('Ir al desempate de tu categoría'), findsNothing);
+    expect(
+        find.textContaining('Por ahora no hay empate activo'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'muestra el acceso al voto solo con empate activo en su categoría',
+      (tester) async {
+    await _pumpDetail(tester, tieBreakerActive: true);
+
+    expect(find.text('Ir al desempate de tu categoría'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }
 
+Future<void> _pumpDetail(
+  WidgetTester tester, {
+  bool tieBreakerActive = false,
+}) async {
+  await tester.binding.setSurfaceSize(const Size(400, 1100));
+  addTearDown(() async => tester.binding.setSurfaceSize(null));
+  SharedPreferences.setMockInitialValues({});
+  final storage = await LocalStorage.create();
+  await tester.pumpWidget(ProviderScope(
+    overrides: [
+      juryRepositoryProvider.overrideWithValue(
+        _Repository(tieBreakerActive: tieBreakerActive),
+      ),
+      localStorageProvider.overrideWithValue(storage),
+    ],
+    child: MaterialApp(
+      theme: AppTheme.light(),
+      home: const JuryProjectDetailPage(fairId: 'f1', projectId: 'p1'),
+    ),
+  ));
+  await tester.pumpAndSettle();
+}
+
 class _Repository implements JuryRepository {
+  _Repository({this.tieBreakerActive = false});
+
+  final bool tieBreakerActive;
+
   @override
   Future<PaginatedResult<FairProjectModel>> getFairProjects(
     String fairId, {
@@ -50,16 +73,18 @@ class _Repository implements JuryRepository {
     String? search,
   }) async =>
       const PaginatedResult(
-        items: [FairProjectModel(
-          id: 'p1',
-          fairId: 'f1',
-          name: 'Robot solar',
-          description: 'Convierte luz en energía.',
-          status: 'APPROVED',
-          categoryId: 'c1',
-          categoryName: 'Robótica',
-          standCode: 'A-01',
-        )],
+        items: [
+          FairProjectModel(
+            id: 'p1',
+            fairId: 'f1',
+            name: 'Robot solar',
+            description: 'Convierte luz en energía.',
+            status: 'APPROVED',
+            categoryId: 'c1',
+            categoryName: 'Robótica',
+            standCode: 'A-01',
+          )
+        ],
         total: 1,
         page: 1,
         limit: 100,
@@ -72,14 +97,16 @@ class _Repository implements JuryRepository {
     String? fairId,
   }) async =>
       const PaginatedResult(
-        items: [JuryEvaluationSummaryModel(
-          id: 'e1',
-          fairId: 'f1',
-          projectId: 'p1',
-          submitted: true,
-          checkedCount: 3,
-          criteriaCount: 4,
-        )],
+        items: [
+          JuryEvaluationSummaryModel(
+            id: 'e1',
+            fairId: 'f1',
+            projectId: 'p1',
+            submitted: true,
+            checkedCount: 3,
+            criteriaCount: 4,
+          )
+        ],
         total: 1,
         page: 1,
         limit: 50,
@@ -104,11 +131,32 @@ class _Repository implements JuryRepository {
 
   @override
   Future<VotingStatusModel> getVotingStatus(String fairId) async =>
-      const VotingStatusModel(
+      VotingStatusModel(
         fairId: 'f1',
         fairStatus: FairStatus.open,
         hasVoted: true,
-        categories: [VotingCategory(id: 'c1', name: 'Robótica', hasVoted: true)],
+        categories: [
+          VotingCategory(
+            id: 'c1',
+            name: 'Robótica',
+            hasVoted: !tieBreakerActive,
+            tieBreakerActive: tieBreakerActive,
+            tiedProjects: tieBreakerActive
+                ? const [
+                    TiedProjectModel(
+                      projectId: 'p1',
+                      projectName: 'Robot solar',
+                      rubricAverage: 18,
+                    ),
+                    TiedProjectModel(
+                      projectId: 'p2',
+                      projectName: 'Dron solar',
+                      rubricAverage: 18,
+                    ),
+                  ]
+                : const [],
+          ),
+        ],
       );
 
   @override

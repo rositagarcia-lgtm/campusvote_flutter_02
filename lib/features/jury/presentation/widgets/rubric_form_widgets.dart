@@ -9,7 +9,6 @@ import '../../../../core/widgets/app_page_layout.dart';
 import '../../../../core/widgets/app_status_chip.dart';
 import '../../domain/rubric_levels.dart';
 import '../../../settings/presentation/settings_copy.dart';
-import '../providers/jury_providers.dart';
 import '../providers/jury_state.dart';
 
 /// Tarjeta de puntaje: anillo de avance que se llena al marcar criterios y,
@@ -64,7 +63,9 @@ class RubricScoreCard extends StatelessWidget {
                   ),
                   Center(
                     child: Text(
-                      usesLevels ? formatRubricPoints(markedPoints) : '$checked/$total',
+                      usesLevels
+                          ? formatRubricPoints(markedPoints)
+                          : '$checked/$total',
                       style: theme.textTheme.titleSmall?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
@@ -99,7 +100,8 @@ class RubricScoreCard extends StatelessWidget {
                   usesLevels
                       ? SettingsCopy.of(context)
                           .gradedCriteria(state.gradedCount, total)
-                      : SettingsCopy.of(context).checkedCriteria(checked, total),
+                      : SettingsCopy.of(context)
+                          .checkedCriteria(checked, total),
                   style: theme.textTheme.bodySmall,
                 ),
                 if (evaluation.submittedAt != null) ...[
@@ -119,30 +121,70 @@ class RubricScoreCard extends StatelessWidget {
   }
 }
 
-/// Un botón por proyecto: Finalizar cierra solo esa rúbrica.
+class RubricProgressChip extends StatelessWidget {
+  const RubricProgressChip({
+    super.key,
+    required this.completedProjects,
+    required this.totalProjects,
+  });
+
+  final int completedProjects;
+  final int totalProjects;
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = SettingsCopy.of(context);
+    final complete = totalProjects > 0 && completedProjects >= totalProjects;
+    final plan = RubricSubmissionPlan(
+      completedProjects: completedProjects,
+      totalProjects: totalProjects,
+    );
+    return StatusChip(
+      label: plan.progressLabel(english: copy.isEnglish),
+      tone: complete ? AppTone.success : AppTone.primary,
+      icon: complete
+          ? PhosphorIconsRegular.checkCircle
+          : PhosphorIconsRegular.listChecks,
+    );
+  }
+}
+
 class RubricActionsBar extends StatelessWidget {
   const RubricActionsBar({
     super.key,
     required this.state,
-    required this.controller,
+    required this.primaryLabel,
+    required this.onPrimary,
+    this.secondaryLabel,
+    this.onSecondary,
   });
 
   final RubricFormState state;
-  final RubricFormController controller;
-
-  Future<void> _confirmAndSave(BuildContext context) async {
-    final confirmed = await confirmRubricSaveDialog(context);
-    if (!confirmed || !context.mounted) return;
-    await controller.save(finalize: true);
-  }
+  final String primaryLabel;
+  final VoidCallback? onPrimary;
+  final String? secondaryLabel;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
     return ActionFooter(
-      child: AppButton(
-        label: 'Finalizar',
-        onPressed: state.canFinalize ? () => _confirmAndSave(context) : null,
-        isLoading: state.saving,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppButton(
+            label: primaryLabel,
+            onPressed: state.canFinalize ? onPrimary : null,
+            isLoading: state.saving,
+          ),
+          if (secondaryLabel != null) ...[
+            const SizedBox(height: AppSpacing.s),
+            AppButton.outlined(
+              label: secondaryLabel!,
+              onPressed: state.canFinalize ? onSecondary : null,
+              dense: true,
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -223,5 +265,7 @@ Future<bool> confirmRubricSaveDialog(BuildContext context) async {
 /// "12" o "12,5" o "6,67": sin decimales sobrantes.
 String _fmt(double value) {
   final fixed = value.toStringAsFixed(value % 1 == 0 ? 0 : 2);
-  return fixed.contains('.') ? fixed.replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',') : fixed;
+  return fixed.contains('.')
+      ? fixed.replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',')
+      : fixed;
 }

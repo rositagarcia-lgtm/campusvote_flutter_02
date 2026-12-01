@@ -184,11 +184,28 @@ class _ProjectContent extends ConsumerWidget {
                         : copy.t('Pendiente'),
           ),
           const SizedBox(height: AppSpacing.s),
-          if (signed)
+          if (signed &&
+              progress.valueOrNull?.isComplete == true &&
+              categoryVote?.tieBreakerActive == true &&
+              categoryVote?.hasVoted == false)
             OutlinedButton.icon(
               onPressed: () => context.push('/jury/fair/$fairId/vote'),
               icon: const Icon(PhosphorIconsRegular.arrowRight),
-              label: Text(copy.t('Ir a la votación oficial')),
+              label: Text(copy.t('Ir al desempate de tu categoría')),
+            ),
+          if (signed && categoryVote != null && !categoryVote.tieBreakerActive)
+            const NoticeBanner(
+              tone: AppTone.info,
+              icon: PhosphorIconsRegular.checkCircle,
+              message: 'Por ahora no hay empate activo en esta categoría. '
+                  'La votación solo se habilitará si empata el primer puesto por rúbrica.',
+            ),
+          if (signed && categoryVote?.hasVoted == true)
+            const NoticeBanner(
+              tone: AppTone.success,
+              icon: PhosphorIconsRegular.checkCircle,
+              message:
+                  'Ya emitiste el voto anónimo de desempate de esta categoría.',
             ),
           Text(
             copy.t(

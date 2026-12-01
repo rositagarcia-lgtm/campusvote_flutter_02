@@ -102,6 +102,50 @@ const juryTranslations = <String, String>{
   'Sí': 'Yes',
   'No': 'No',
   'Finalizar': 'Finish',
+  'Enviar y volver a la lista': 'Submit and return to the list',
+  'Cambiar proyecto / Ver lista': 'Change project / View list',
+  'Ir a votación de desempate': 'Go to tie-break vote',
+  'Ver progreso y resumen': 'View progress and summary',
+  'Actualizar estado': 'Refresh status',
+  'Duelo 1 vs 1': '1 vs 1 duel',
+  'Evaluar duelo 1 vs 1': 'Evaluate 1 vs 1 duel',
+  'Duelo por definir': 'Duel to be defined',
+  'Firma la declaración para evaluar': 'Sign the declaration to evaluate',
+  'Guardar borradores': 'Save drafts',
+  'Finalizar duelo': 'Finish duel',
+  'Se enviarán las rúbricas pendientes de ambos grupos. Esta acción no se puede deshacer.':
+      'Pending rubrics for both groups will be submitted. This action cannot be undone.',
+  'Rúbricas enviadas. Consultando el resultado del duelo.':
+      'Rubrics submitted. Checking the duel result.',
+  'Rúbricas enviadas. No se pudo confirmar el estado del desempate.':
+      'Rubrics submitted. Could not confirm tie-break status.',
+  'Empate exacto por rúbrica. Puedes emitir el voto de desempate.':
+      'Exact rubric tie. You can cast the tie-break vote.',
+  'El voto de desempate ya fue registrado.':
+      'The tie-break vote has already been recorded.',
+  'Duelo finalizado. El resultado se define por puntaje de rúbrica.':
+      'Duel complete. The result is determined by rubric score.',
+  'Votar desempate': 'Cast tie-break vote',
+  'Verificando estado del desempate...': 'Checking tie-break status...',
+  'Volver a la feria': 'Return to the fair',
+  'No se pudo cargar el estado de la categoría HEAD_TO_HEAD.':
+      'Could not load HEAD_TO_HEAD category status.',
+  'Esta categoría no está configurada como duelo 1 vs 1.':
+      'This category is not configured as a 1 vs 1 duel.',
+  'El duelo requiere exactamente dos grupos inscritos.':
+      'The duel requires exactly two registered groups.',
+  'Esta rúbrica ya fue enviada y está bloqueada.':
+      'This rubric has already been submitted and is locked.',
+  'Todas las rúbricas fueron enviadas. Hay empate por rúbrica y falta elegir el desempate.':
+      'All rubrics have been submitted. There is a rubric tie-break to complete.',
+  'Todas las rúbricas fueron enviadas. El ganador se define por puntaje de rúbrica.':
+      'All rubrics have been submitted. The winner is determined by rubric score.',
+  'Todas las rúbricas fueron enviadas. Tu voto de desempate quedó registrado.':
+      'All rubrics have been submitted. Your tie-break vote was recorded.',
+  'Se está verificando el estado del desempate.':
+      'The tie-break status is being checked.',
+  'No se pudo verificar el desempate. Actualiza el estado.':
+      'Could not verify the tie-break status. Refresh the status.',
   'Aprobado': 'Approved',
   'En revisión': 'Under review',
   'Rechazado': 'Rejected',

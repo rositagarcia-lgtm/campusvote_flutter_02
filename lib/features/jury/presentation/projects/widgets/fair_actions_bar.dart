@@ -7,13 +7,36 @@ import 'package:go_router/go_router.dart';
 import 'package:campusvote_flutter/core/theme/app_icons.dart';
 import 'package:campusvote_flutter/core/theme/app_dimensions.dart';
 import 'package:campusvote_flutter/core/widgets/app_button.dart';
+import 'package:campusvote_flutter/core/widgets/app_notice.dart';
+import 'package:campusvote_flutter/core/widgets/app_status_chip.dart';
+import 'package:campusvote_flutter/features/jury/data/models/jury_models.dart'
+    show JuryProgressModel, VotingStatusModel;
 import 'package:campusvote_flutter/features/settings/presentation/settings_copy.dart';
 import 'package:campusvote_flutter/features/jury/presentation/state/jury_state.dart'
     show CategoryRubricProgress;
 import 'package:campusvote_flutter/features/jury/presentation/providers/fairs/jury_fair_providers.dart'
     show categoryRubricProgressProvider;
+import 'package:campusvote_flutter/features/jury/presentation/providers/progress/jury_progress_provider.dart'
+    show juryProgressProvider;
 import 'package:campusvote_flutter/features/jury/presentation/providers/jury_voting_status_provider.dart'
     show juryVotingStatusProvider;
+
+enum FairCompletionAction { verifyStatus, tieVote, progress }
+
+FairCompletionAction fairCompletionAction(VotingStatusModel? status) {
+  if (status == null) return FairCompletionAction.verifyStatus;
+  final hasPendingTie = status.categories
+      .any((category) => category.tieBreakerActive && !category.hasVoted);
+  return hasPendingTie
+      ? FairCompletionAction.tieVote
+      : FairCompletionAction.progress;
+}
+
+String fairCompletionLabel(FairCompletionAction action) => switch (action) {
+      FairCompletionAction.verifyStatus => 'Actualizar estado',
+      FairCompletionAction.tieVote => 'Ir a votación de desempate',
+      FairCompletionAction.progress => 'Ver progreso y resumen',
+    };
 
 /// Accesos a progreso y votación oficial.
 ///
@@ -31,10 +54,26 @@ class FairActionsBar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final copy = SettingsCopy.of(context);
     final progressAsync = ref.watch(categoryRubricProgressProvider(fairId));
+    final globalProgress = ref.watch(juryProgressProvider(fairId)).valueOrNull;
     final votingStatusAsync = ref.watch(juryVotingStatusProvider(fairId));
     final votingStatus = votingStatusAsync.valueOrNull;
     final hasActiveTie =
-        votingStatus?.categories.any((c) => c.tieBreakerActive);
+        votingStatus?.categories.any((c) => c.tieBreakerActive && !c.hasVoted);
+    final hasCompletedTie =
+        votingStatus?.categories.any((c) => c.tieBreakerActive && c.hasVoted) ??
+            false;
+
+    if (globalProgress?.isComplete == true) {
+      return _CompletedRubricsActions(
+        copy: copy,
+        fairId: fairId,
+        locked: locked,
+        status: votingStatus,
+        tieStatusFailed: votingStatusAsync.hasError,
+        onRetryVotingStatus: () =>
+            ref.invalidate(juryVotingStatusProvider(fairId)),
+      );
+    }
 
     return progressAsync.when(
       loading: () => _LoadingActionsBar(
@@ -53,7 +92,10 @@ class FairActionsBar extends ConsumerWidget {
         fairId: fairId,
         locked: locked,
         categoryProgress: categoryProgress,
+        globalProgress: globalProgress,
+        votingStatus: votingStatus,
         hasActiveTie: hasActiveTie,
+        hasCompletedTie: hasCompletedTie,
         tieStatusFailed: votingStatusAsync.hasError,
         onRetryVotingStatus: () =>
             ref.invalidate(juryVotingStatusProvider(fairId)),
@@ -158,7 +200,10 @@ class _ActionsBarContent extends StatelessWidget {
     required this.fairId,
     required this.locked,
     required this.categoryProgress,
+    required this.globalProgress,
+    required this.votingStatus,
     required this.hasActiveTie,
+    required this.hasCompletedTie,
     required this.tieStatusFailed,
     required this.onRetryVotingStatus,
   });
@@ -167,7 +212,10 @@ class _ActionsBarContent extends StatelessWidget {
   final String fairId;
   final bool locked;
   final Map<String, CategoryRubricProgress> categoryProgress;
+  final JuryProgressModel? globalProgress;
+  final VotingStatusModel? votingStatus;
   final bool? hasActiveTie;
+  final bool hasCompletedTie;
   final bool tieStatusFailed;
   final VoidCallback onRetryVotingStatus;
 
@@ -181,8 +229,10 @@ class _ActionsBarContent extends StatelessWidget {
     );
 
     // Determinar si hay alguna categoría con rúbricas pendientes o sin proyectos
-    final hasAnyPending = categoryProgress.isEmpty ||
-        categoryProgress.values.any((p) => !p.allSubmitted);
+    final hasAnyPending = globalProgress == null
+        ? categoryProgress.isEmpty ||
+            categoryProgress.values.any((p) => !p.allSubmitted)
+        : !globalProgress!.isComplete;
     final pendingCategories = categoryProgress.entries
         .where((e) => !e.value.allSubmitted)
         .map((e) => e.value)
@@ -197,11 +247,13 @@ class _ActionsBarContent extends StatelessWidget {
       voteIcon = PhosphorIconsRegular.lockSimple;
       voteOnPressed = null;
     } else if (hasAnyPending) {
-      final totalPending =
+      final totalPending = globalProgress?.pendingProjects ??
           pendingCategories.fold<int>(0, (sum, p) => sum + p.pendingCount);
       voteLabel = totalPending > 0
-          ? copy.t('Completa $totalPending rúbrica(s) para votar')
-          : copy.t('Sin rúbricas completadas para votar');
+          ? copy.t(hasActiveTie == true
+              ? 'Completa $totalPending rúbrica(s) para votar el desempate'
+              : 'Completa $totalPending rúbrica(s)')
+          : copy.t('Completa las rúbricas de tu categoría');
       voteIcon = PhosphorIconsRegular.lockSimple;
       voteOnPressed = null;
     } else if (hasActiveTie == null && tieStatusFailed) {
@@ -213,9 +265,11 @@ class _ActionsBarContent extends StatelessWidget {
       voteIcon = PhosphorIconsRegular.arrowClockwise;
       voteOnPressed = null;
     } else if (hasActiveTie == false) {
-      voteLabel = copy.t('Sin empate (ganador por rúbrica)');
+      voteLabel = copy.t(hasCompletedTie
+          ? 'Voto de desempate emitido'
+          : 'Sin empate activo; el resultado depende de la rúbrica');
       voteIcon = PhosphorIconsRegular.checkCircle;
-      voteOnPressed = () => context.push('/jury/fair/$fairId/vote');
+      voteOnPressed = null;
     } else {
       voteLabel = copy.t('Votación de desempate');
       voteIcon = PhosphorIconsRegular.warning;
@@ -249,6 +303,86 @@ class _ActionsBarContent extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+class _CompletedRubricsActions extends StatelessWidget {
+  const _CompletedRubricsActions({
+    required this.copy,
+    required this.fairId,
+    required this.locked,
+    required this.status,
+    required this.tieStatusFailed,
+    required this.onRetryVotingStatus,
+  });
+
+  final SettingsCopy copy;
+  final String fairId;
+  final bool locked;
+  final VotingStatusModel? status;
+  final bool tieStatusFailed;
+  final VoidCallback onRetryVotingStatus;
+
+  @override
+  Widget build(BuildContext context) {
+    final action = fairCompletionAction(status);
+    final hasRecordedTie = status?.categories.any(
+            (category) => category.tieBreakerActive && category.hasVoted) ??
+        false;
+    final message = switch (action) {
+      FairCompletionAction.verifyStatus => copy.t(
+          tieStatusFailed
+              ? 'No se pudo verificar el desempate. Actualiza el estado.'
+              : 'Se está verificando el estado del desempate.',
+        ),
+      FairCompletionAction.tieVote => copy.t(
+          'Todas las rúbricas fueron enviadas. Hay empate por rúbrica y falta elegir el desempate.',
+        ),
+      FairCompletionAction.progress => copy.t(
+          hasRecordedTie
+              ? 'Todas las rúbricas fueron enviadas. Tu voto de desempate quedó registrado.'
+              : 'Todas las rúbricas fueron enviadas. El ganador se define por puntaje de rúbrica.',
+        ),
+    };
+    final label = copy.t(fairCompletionLabel(action));
+    final onPressed = locked
+        ? null
+        : switch (action) {
+            FairCompletionAction.verifyStatus =>
+              tieStatusFailed ? onRetryVotingStatus : null,
+            FairCompletionAction.tieVote => () =>
+                context.push('/jury/fair/$fairId/vote'),
+            FairCompletionAction.progress => () =>
+                context.push('/jury/fair/$fairId/progress'),
+          };
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        NoticeBanner(
+          tone: action == FairCompletionAction.tieVote
+              ? AppTone.warning
+              : action == FairCompletionAction.verifyStatus
+                  ? AppTone.info
+                  : AppTone.success,
+          icon: action == FairCompletionAction.tieVote
+              ? PhosphorIconsRegular.warning
+              : PhosphorIconsRegular.checkCircle,
+          message: message,
+        ),
+        const SizedBox(height: AppSpacing.s),
+        AppButton(
+          label: label,
+          icon: action == FairCompletionAction.tieVote
+              ? PhosphorIconsRegular.arrowRight
+              : action == FairCompletionAction.verifyStatus
+                  ? PhosphorIconsRegular.arrowClockwise
+                  : PhosphorIconsRegular.listChecks,
+          dense: true,
+          onPressed: onPressed,
+        ),
+      ],
     );
   }
 }

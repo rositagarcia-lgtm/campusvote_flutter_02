@@ -10,13 +10,14 @@ abstract final class JuryFlowStages {
   static List<JuryFlowStage> of(
     JuryProgressModel progress, {
     DateTime? votedAt,
+    VotingStatusModel? votingStatus,
     bool english = false,
   }) =>
       [
         _fair(progress),
         _projects(progress, english),
         _evaluation(progress, english),
-        _voting(progress, votedAt),
+        _voting(progress, votedAt, votingStatus),
         _declaration(progress),
         _closing(progress),
       ];
@@ -102,30 +103,57 @@ abstract final class JuryFlowStages {
   static JuryFlowStage _voting(
     JuryProgressModel progress,
     DateTime? votedAt,
+    VotingStatusModel? votingStatus,
   ) {
-    final voted = progress.hasVoted;
+    final activeTies = votingStatus?.categories
+            .where((category) => category.tieBreakerActive)
+            .toList() ??
+        const <VotingCategory>[];
+    final pendingTies =
+        activeTies.where((category) => !category.hasVoted).toList();
+    final voted = activeTies.isNotEmpty && pendingTies.isEmpty;
     final isOpen = progress.fairStatus == FairStatus.open;
     final String description;
-    if (voted) {
+    final JuryStageStatus status;
+    final JuryStageAction? action;
+    if (votingStatus == null) {
+      description = 'Consultando si hay un empate que requiera votación.';
+      status = JuryStageStatus.blocked;
+      action = null;
+    } else if (pendingTies.isNotEmpty && !isOpen) {
       description =
-          'Tu voto quedó registrado de forma anónima. El voto es único.';
-    } else if (!isOpen) {
+          'El empate por rúbrica no se puede resolver porque la feria ya cerró.';
+      status = JuryStageStatus.blocked;
+      action = null;
+    } else if (pendingTies.isNotEmpty && !progress.isComplete) {
       description =
-          'La votación solo está habilitada mientras la feria está abierta.';
+          'Hay empate en el primer puesto por rúbrica. Completa las rúbricas antes de votar.';
+      status = JuryStageStatus.active;
+      action = null;
+    } else if (pendingTies.isNotEmpty) {
+      description =
+          'Hay empate en el primer puesto por rúbrica. Solo puedes votar por los proyectos empatados.';
+      status = JuryStageStatus.pending;
+      action = JuryStageAction.voting;
+    } else if (voted) {
+      description =
+          'Tu voto de desempate quedó registrado de forma anónima.';
+      status = JuryStageStatus.done;
+      action = null;
     } else {
-      description = 'Elige un proyecto y emite tu voto oficial. Es un paso '
-          'independiente de la rúbrica.';
+      description =
+          'No hay empate activo por ahora. La votación solo se habilitará si empata el primer puesto por rúbrica.';
+      status = JuryStageStatus.done;
+      action = null;
     }
 
     return JuryFlowStage(
       key: 'voting',
       icon: PhosphorIconsRegular.checkSquareOffset,
-      title: 'Votación oficial',
+      title: 'Desempate por votación',
       description: description,
-      status: voted
-          ? JuryStageStatus.done
-          : (isOpen ? JuryStageStatus.pending : JuryStageStatus.blocked),
-      action: (voted || isOpen) ? JuryStageAction.voting : null,
+      status: status,
+      action: action,
       noteAt: voted ? votedAt : null,
     );
   }

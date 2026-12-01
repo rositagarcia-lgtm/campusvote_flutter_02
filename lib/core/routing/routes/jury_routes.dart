@@ -39,6 +39,13 @@ List<RouteBase> _juryRoutes(WidgetRef ref) => [
                     JuryProgressPage(fairId: s.pathParameters['fairId']!),
               ),
               GoRoute(
+                path: 'head-to-head/:categoryId',
+                builder: (_, s) => HeadToHeadEvaluationPage(
+                  fairId: s.pathParameters['fairId']!,
+                  categoryId: s.pathParameters['categoryId']!,
+                ),
+              ),
+              GoRoute(
                 path: 'declaration',
                 builder: (_, s) =>
                     JuryDeclarationPage(fairId: s.pathParameters['fairId']!),

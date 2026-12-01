@@ -19,6 +19,75 @@ class RubricArgs {
   int get hashCode => Object.hash(fairId, projectId);
 }
 
+/// Plan for the adaptive primary/secondary submit actions.
+class RubricSubmissionPlan {
+  const RubricSubmissionPlan({
+    required this.completedProjects,
+    required this.totalProjects,
+  });
+
+  final int completedProjects;
+  final int totalProjects;
+
+  int get completedAfterSubmit => completedProjects + 1;
+
+  bool get completesAll =>
+      totalProjects > 0 && completedAfterSubmit >= totalProjects;
+
+  bool get hasPendingProjects =>
+      totalProjects > 0 && completedAfterSubmit < totalProjects;
+
+  String progressLabel({required bool english}) => english
+      ? 'Evaluated: $completedProjects / $totalProjects'
+      : 'Evaluados: $completedProjects / $totalProjects';
+
+  String primaryLabel({required bool english}) {
+    if (totalProjects <= 0) {
+      return english
+          ? 'Submit and return to the list'
+          : 'Enviar y volver a la lista';
+    }
+    if (completesAll) {
+      return english
+          ? 'Finish all rubrics ($totalProjects/$totalProjects)'
+          : 'Finalizar todas las rúbricas ($totalProjects/$totalProjects)';
+    }
+    return english
+        ? 'Submit and next pending ($completedAfterSubmit/$totalProjects)'
+        : 'Enviar y siguiente pendiente ($completedAfterSubmit/$totalProjects)';
+  }
+
+  String? secondaryLabel({required bool english}) => hasPendingProjects
+      ? english
+          ? 'Submit and return to the list'
+          : 'Enviar y volver a la lista'
+      : null;
+}
+
+/// Returns the next still-pending assigned project in API order.
+///
+/// The project endpoint is the source of eligible assigned projects; global
+/// completion counts come from the backend progress endpoint.
+FairProjectModel? nextPendingRubricProject({
+  required List<FairProjectModel> projects,
+  required List<JuryEvaluationSummaryModel> evaluations,
+  required String currentProjectId,
+  required int expectedPendingCount,
+}) {
+  final submittedIds = evaluations
+      .where((evaluation) => evaluation.submitted)
+      .map((evaluation) => evaluation.projectId)
+      .toSet();
+  final pending = projects
+      .where((project) =>
+          project.status == 'APPROVED' &&
+          project.id != currentProjectId &&
+          !submittedIds.contains(project.id))
+      .toList(growable: false);
+  if (pending.length != expectedPendingCount) return null;
+  return pending.firstOrNull;
+}
+
 /// Estado del formulario de rúbrica.
 class RubricFormState {
   const RubricFormState({
@@ -47,10 +116,13 @@ class RubricFormState {
   bool get hasData => evaluation != null;
   bool get submitted => evaluation?.submitted ?? false;
   bool get locked => submitted || saving;
+  bool get hasAnswers => answers.values.any((points) => points != null);
   int get totalCriteria => evaluation?.totalCriteria ?? 0;
-  int get checkedCount => answers.values.where((points) => (points ?? 0) > 0).length;
+  int get checkedCount =>
+      answers.values.where((points) => (points ?? 0) > 0).length;
 
-  int get gradedCount => answers.values.where((points) => points != null).length;
+  int get gradedCount =>
+      answers.values.where((points) => points != null).length;
 
   /// Cada criterio de matriz tiene un nivel. Una casilla antigua cuenta
   /// como respondida en cuanto tiene 0 o sus puntos completos.

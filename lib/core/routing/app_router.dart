@@ -17,6 +17,7 @@ import '../../features/auth/presentation/pages/totp_setup_page.dart';
 import '../../features/auth/presentation/state/auth_controller.dart';
 import '../../features/auth/presentation/state/auth_events.dart';
 import '../../features/jury/presentation/pages/fair_projects_page.dart';
+import '../../features/jury/presentation/head_to_head/head_to_head_evaluation_page.dart';
 import '../../features/jury/presentation/pages/jury_dashboard_page.dart';
 import '../../features/jury/presentation/pages/jury_declaration_page.dart';
 import '../../features/jury/presentation/pages/jury_progress_page.dart';

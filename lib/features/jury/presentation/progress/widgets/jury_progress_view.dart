@@ -44,6 +44,7 @@ class JuryProgressView extends ConsumerWidget {
     final flow = JuryFlow.fromProgress(
       progress,
       votedAt: voting.valueOrNull?.votedAt,
+      votingStatus: voting.valueOrNull,
       english: text.isEnglish,
     );
 

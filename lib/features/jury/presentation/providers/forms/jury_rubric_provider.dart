@@ -104,16 +104,17 @@ class RubricFormController extends StateNotifier<RubricFormState> {
       }
       return null;
     }
-    if (response?.awardedPoints != null) {
+    if (response == null) return null;
+    if (response.awardedPoints != null) {
       return RubricLevel(
         label: '',
-        points: response!.awardedPoints!,
+        points: response.awardedPoints!,
         text: '',
       );
     }
     return RubricLevel(
       label: '',
-      points: response?.checked == true ? criterion.points : 0,
+      points: response.checked ? criterion.points : 0,
       text: '',
     );
   }
@@ -147,7 +148,9 @@ class RubricFormController extends StateNotifier<RubricFormState> {
       final merged = previous == null
           ? saved
           : saved.copyWith(
-              rubric: saved.rubric.criteria.isEmpty ? previous.rubric : saved.rubric,
+              rubric: saved.rubric.criteria.isEmpty
+                  ? previous.rubric
+                  : saved.rubric,
               projectName: saved.projectName ?? previous.projectName,
               projectStatus: saved.projectStatus ?? previous.projectStatus,
               categoryName: saved.categoryName ?? previous.categoryName,
@@ -155,11 +158,13 @@ class RubricFormController extends StateNotifier<RubricFormState> {
       state = state.copyWith(
         saving: false,
         evaluation: merged,
-        successMessage: finalize ? 'Evaluación finalizada.' : 'Borrador guardado.',
+        successMessage:
+            finalize ? 'Evaluación finalizada.' : 'Borrador guardado.',
       );
       if (finalize) _ref.invalidate(juryProgressProvider(args.fairId));
       _ref.invalidate(myEvaluationsProvider(args.fairId));
-      AppAnalytics.event(finalize ? 'jury_rubric_finalized' : 'jury_rubric_draft_saved');
+      AppAnalytics.event(
+          finalize ? 'jury_rubric_finalized' : 'jury_rubric_draft_saved');
       AppHaptics.success();
       return true;
     } catch (e) {

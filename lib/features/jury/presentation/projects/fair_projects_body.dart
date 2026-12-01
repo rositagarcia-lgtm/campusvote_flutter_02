@@ -138,7 +138,10 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
             const SizedBox(height: AppSpacing.l),
           ] else ...[
             if (progress.hasValue) ...[
-              FairProgressBanner(fairId: widget.fairId),
+              FairProgressBanner(
+                fairId: widget.fairId,
+                progress: progress.requireValue,
+              ),
               const SizedBox(height: AppSpacing.l),
             ],
             FairActionsBar(fairId: widget.fairId, locked: needsDeclaration),
@@ -155,11 +158,13 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
           if (headToHeadCategory != null) ...[
             const SizedBox(height: AppSpacing.m),
             _HeadToHeadMatchupCard(
-              fairId: widget.fairId,
               projects: headToHeadProjects,
               submittedIds: submittedIds,
               known: known,
               canEvaluateDirectly: canEvaluateDirectly,
+              onOpen: () => context.push(
+                '/jury/fair/${widget.fairId}/head-to-head/${headToHeadCategory.id}',
+              ),
             ),
           ],
           const SizedBox(height: AppSpacing.m),
@@ -254,18 +259,18 @@ class _FiltersSlot extends StatelessWidget {
 
 class _HeadToHeadMatchupCard extends StatelessWidget {
   const _HeadToHeadMatchupCard({
-    required this.fairId,
     required this.projects,
     required this.submittedIds,
     required this.known,
     required this.canEvaluateDirectly,
+    required this.onOpen,
   });
 
-  final String fairId;
   final List<FairProjectModel> projects;
   final Set<String> submittedIds;
   final bool known;
   final bool canEvaluateDirectly;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -345,63 +350,93 @@ class _HeadToHeadMatchupCard extends StatelessWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.xs),
-              TextButton.icon(
-                onPressed: () => context.push(
-                  canEvaluateDirectly
-                      ? '/jury/fair/$fairId/project/${project.id}/rubric'
-                      : '/jury/fair/$fairId/project/${project.id}',
-                ),
-                icon: Icon(
-                  canEvaluateDirectly
-                      ? PhosphorIconsRegular.notePencil
-                      : PhosphorIconsRegular.arrowRight,
-                  size: 16,
-                ),
-                label: Text(
-                  canEvaluateDirectly
-                      ? (evaluated ? 'Ver rúbrica' : 'Evaluar rúbrica')
-                      : 'Abrir proyecto',
-                ),
-              ),
             ],
           ),
         ),
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.m),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
+    final canOpen = projects.length == 2 &&
+        groupA != null &&
+        groupB != null &&
+        canEvaluateDirectly;
+    return Material(
+      color: theme.colorScheme.surface,
+      borderRadius: BorderRadius.circular(16),
+      child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: theme.colorScheme.outlineVariant),
-      ),
-      child: Row(
-        children: [
-          slot(groupA, 'GRUPO 1'),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.s),
-            child: Column(
-              children: [
-                Icon(
-                  Icons.compare_arrows_rounded,
-                  size: 20,
-                  color: theme.colorScheme.primary,
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'VS',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 1.2,
-                  ),
-                ),
-              ],
-            ),
+        onTap: canOpen ? onOpen : null,
+        child: Container(
+          padding: const EdgeInsets.all(AppSpacing.m),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: theme.colorScheme.outlineVariant),
           ),
-          slot(groupB, 'GRUPO 2'),
-        ],
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  slot(groupA, 'GRUPO 1'),
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppSpacing.s),
+                    child: Column(
+                      children: [
+                        Icon(
+                          Icons.sports_mma,
+                          size: 22,
+                          color: theme.colorScheme.primary,
+                        ),
+                        Text(
+                          'VS',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1.2,
+                          ),
+                        ),
+                        Icon(
+                          Icons.sports_mma,
+                          size: 22,
+                          color: theme.colorScheme.primary,
+                        ),
+                      ],
+                    ),
+                  ),
+                  slot(groupB, 'GRUPO 2'),
+                ],
+              ),
+              const SizedBox(height: AppSpacing.s),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(
+                    canOpen
+                        ? PhosphorIconsRegular.notePencil
+                        : PhosphorIconsRegular.lockSimple,
+                    color: canOpen
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.onSurfaceVariant,
+                    size: 18,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    SettingsCopy.of(context).t(canOpen
+                        ? 'Evaluar duelo 1 vs 1'
+                        : groupA == null || groupB == null
+                            ? 'Duelo por definir'
+                            : 'Firma la declaración para evaluar'),
+                    style: theme.textTheme.labelLarge?.copyWith(
+                      color: canOpen
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

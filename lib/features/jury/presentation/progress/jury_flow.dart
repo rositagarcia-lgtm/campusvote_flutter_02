@@ -75,21 +75,33 @@ class JuryFlowStage {
 /// La rúbrica (evaluación por proyecto) y la votación oficial son etapas
 /// distintas y nunca se suman: un puntaje de rúbrica no es un voto.
 class JuryFlow {
-  const JuryFlow({required this.progress, required this.stages});
+  const JuryFlow({
+    required this.progress,
+    required this.stages,
+    this.votingStatus,
+  });
 
   /// Deriva el flujo únicamente del progreso devuelto por el backend.
   /// [votedAt] es opcional: solo se muestra si el estado de votación lo trae.
   factory JuryFlow.fromProgress(
     JuryProgressModel progress, {
     DateTime? votedAt,
+    VotingStatusModel? votingStatus,
     bool english = false,
   }) =>
       JuryFlow(
         progress: progress,
-        stages: JuryFlowStages.of(progress, votedAt: votedAt, english: english),
+        votingStatus: votingStatus,
+        stages: JuryFlowStages.of(
+          progress,
+          votedAt: votedAt,
+          votingStatus: votingStatus,
+          english: english,
+        ),
       );
 
   final JuryProgressModel progress;
+  final VotingStatusModel? votingStatus;
 
   /// Etapas en el orden en que el jurado debe recorrerlas.
   final List<JuryFlowStage> stages;
@@ -109,7 +121,12 @@ class JuryFlow {
 
   /// El jurado evaluó todos los proyectos, votó y firmó su declaración.
   bool get participationComplete =>
-      progress.isComplete && progress.hasVoted && progress.declaration != null;
+      progress.isComplete &&
+      (votingStatus?.categories.every(
+            (category) => !category.tieBreakerActive || category.hasVoted,
+          ) ??
+          progress.hasVoted) &&
+      progress.declaration != null;
 
   /// Acción principal de la pantalla: un solo botón y solo si hay algo que
   /// hacer. Es `null` cuando el flujo ya está completo o bloqueado.
@@ -124,7 +141,7 @@ class JuryFlow {
 
   String? get primaryLabel => switch (primaryAction) {
         JuryStageAction.projects => 'Continuar evaluación',
-        JuryStageAction.voting => 'Emitir voto oficial',
+        JuryStageAction.voting => 'Emitir voto de desempate',
         JuryStageAction.declaration => 'Firmar declaración de jurado',
         null => null,
       };
@@ -136,7 +153,7 @@ class JuryFlow {
             : 'Te faltan ${JuryFlowStages.projects(progress.pendingProjects)} por '
                 'calificar con rúbrica.',
         'evaluation' => 'Aún no registras ninguna evaluación.',
-        'voting' => 'Tu voto oficial sigue pendiente.',
+        'voting' => 'Hay un empate por rúbrica; tu voto de desempate sigue pendiente.',
         'declaration' => 'Tu declaración de jurado sigue sin firmar.',
         _ => null,
       };

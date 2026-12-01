@@ -2,9 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/theme/app_icons.dart';
 import '../../../../core/branding/branding_controller.dart';
-import '../../../../core/widgets/app_empty_view.dart';
 import '../../../../core/widgets/app_error_view.dart';
 import '../../../../core/widgets/app_loader.dart';
 import '../../../../core/widgets/organization_panel_app_bar.dart';
@@ -65,12 +63,6 @@ Widget _bodyFor(
         onRetry: onRetry,
       );
     case AsyncData(:final value):
-      if (value.isEmpty) {
-        return const AppEmptyView(
-          icon: PhosphorIconsRegular.archive,
-          message: 'No tienes proyectos aprobados para evaluar en esta feria.',
-        );
-      }
       return FairProjectsBody(fairId: fairId, projects: value);
     default:
       return const AppLoader();

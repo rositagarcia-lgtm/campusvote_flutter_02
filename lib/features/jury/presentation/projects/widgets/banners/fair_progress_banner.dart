@@ -9,8 +9,12 @@ import 'package:campusvote_flutter/core/widgets/app_palette.dart';
 import 'package:campusvote_flutter/features/settings/presentation/settings_copy.dart';
 import 'package:campusvote_flutter/features/jury/presentation/state/jury_state.dart'
     show CategoryRubricProgress;
+import 'package:campusvote_flutter/features/jury/data/models/jury_models.dart'
+    show JuryProgressModel;
 import 'package:campusvote_flutter/features/jury/presentation/providers/fairs/jury_fair_providers.dart'
     show categoryRubricProgressProvider;
+import 'package:campusvote_flutter/features/jury/presentation/state/rubric_state.dart'
+    show RubricSubmissionPlan;
 import 'category_progress_chip.dart';
 import 'progress_banner_skeleton.dart';
 
@@ -19,9 +23,14 @@ import 'progress_banner_skeleton.dart';
 /// Muestra el progreso de rúbricas finalizadas por categoría,
 /// indicando cuáles están completas y cuáles tienen pendientes.
 class FairProgressBanner extends ConsumerWidget {
-  const FairProgressBanner({super.key, required this.fairId});
+  const FairProgressBanner({
+    super.key,
+    required this.fairId,
+    required this.progress,
+  });
 
   final String fairId;
+  final JuryProgressModel progress;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -29,14 +38,24 @@ class FairProgressBanner extends ConsumerWidget {
     final theme = Theme.of(context);
     final copy = SettingsCopy.of(context);
 
-    return progressAsync.when(
-      loading: () => const ProgressBannerSkeleton(),
-      error: (_, __) => const ProgressBannerError(),
-      data: (categoryProgress) => ProgressBannerContent(
-        copy: copy,
-        theme: theme,
-        categoryProgress: categoryProgress,
-      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ProgressBannerContent(
+          copy: copy,
+          theme: theme,
+          categoryProgress: progressAsync.valueOrNull ?? const {},
+          progress: progress,
+        ),
+        if (progressAsync.isLoading) ...[
+          const SizedBox(height: AppSpacing.s),
+          const ProgressBannerSkeleton(),
+        ],
+        if (progressAsync.hasError) ...[
+          const SizedBox(height: AppSpacing.s),
+          const ProgressBannerError(),
+        ],
+      ],
     );
   }
 }
@@ -63,33 +82,25 @@ class ProgressBannerContent extends StatelessWidget {
     required this.copy,
     required this.theme,
     required this.categoryProgress,
+    required this.progress,
   });
 
   final SettingsCopy copy;
   final ThemeData theme;
   final Map<String, CategoryRubricProgress> categoryProgress;
+  final JuryProgressModel progress;
 
   @override
   Widget build(BuildContext context) {
     final muted = appMuted(theme.brightness == Brightness.dark);
 
-    if (categoryProgress.isEmpty) {
-      return const SizedBox.shrink();
-    }
-
-    // Calcular totales globales
-    final totalProjects = categoryProgress.values
-        .fold<int>(0, (sum, p) => sum + p.totalProjects);
-    final totalCompleted = categoryProgress.values
-        .fold<int>(0, (sum, p) => sum + p.completedRubrics);
-    final totalPending = categoryProgress.values
-        .fold<int>(0, (sum, p) => sum + p.pendingCount);
-    final totalDrafts = categoryProgress.values
-        .fold<int>(0, (sum, p) => sum + p.draftCount);
-    final globalRatio = totalProjects > 0
-        ? (totalCompleted / totalProjects).clamp(0.0, 1.0)
-        : 0.0;
-    final allComplete = totalProjects > 0 && totalCompleted == totalProjects;
+    final totalProjects = progress.totalProjects;
+    final totalCompleted = progress.completedProjects;
+    final totalPending = progress.pendingProjects;
+    final totalDrafts =
+        categoryProgress.values.fold<int>(0, (sum, p) => sum + p.draftCount);
+    final globalRatio = progress.ratio.clamp(0.0, 1.0);
+    final allComplete = progress.isComplete;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,7 +115,10 @@ class ProgressBannerContent extends StatelessWidget {
               ),
             ),
             Text(
-              copy.selectedCriteria(totalCompleted, totalProjects),
+              RubricSubmissionPlan(
+                completedProjects: totalCompleted,
+                totalProjects: totalProjects,
+              ).progressLabel(english: copy.isEnglish),
               style: theme.textTheme.labelLarge?.copyWith(
                 color: muted,
                 fontWeight: FontWeight.w700,
@@ -121,8 +135,7 @@ class ProgressBannerContent extends StatelessWidget {
             color: allComplete
                 ? theme.colorScheme.tertiary
                 : theme.colorScheme.primary,
-            backgroundColor:
-                theme.colorScheme.primary.withValues(alpha: 0.12),
+            backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.12),
           ),
         ),
         const SizedBox(height: AppSpacing.m),

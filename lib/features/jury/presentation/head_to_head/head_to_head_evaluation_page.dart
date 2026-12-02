@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/widgets/app_appbar.dart';
 import '../../../settings/presentation/settings_copy.dart';
+import '../../data/models/jury_models.dart';
 import '../providers/jury_providers.dart';
 import '../providers/jury_voting_status_provider.dart';
 import '../state/rubric_state.dart';
@@ -76,9 +77,20 @@ class _HeadToHeadEvaluationPageState
     }
   }
 
-  Future<void> _finalizeDuel(List<RubricArgs> args) async {
+  Future<void> _finalizeDuel(
+    List<RubricArgs> args,
+    List<RubricFormState> states,
+    List<FairProjectModel> projects,
+  ) async {
     if (_finalizing) return;
-    if (!await confirmHeadToHeadFinalization(context) || !mounted) return;
+    if (!await confirmHeadToHeadFinalization(
+          context,
+          states,
+          projects,
+        ) ||
+        !mounted) {
+      return;
+    }
 
     setState(() => _finalizing = true);
     try {
@@ -138,7 +150,8 @@ class _HeadToHeadEvaluationPageState
         savingDrafts: _savingDrafts,
         onGroupSelected: _selectGroup,
         onSaveDrafts: (args) => unawaited(_saveDrafts(args)),
-        onFinalize: (args) => unawaited(_finalizeDuel(args)),
+        onFinalize: (args, states, projects) =>
+            unawaited(_finalizeDuel(args, states, projects)),
       ),
     );
   }

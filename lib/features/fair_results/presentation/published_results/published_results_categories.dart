@@ -76,11 +76,13 @@ class _CategoryCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final winner = category.winner;
+    final showTieStatus = category.hasTieForFirst || category.podium.isEmpty;
     // El podio muestra el primero de cada puesto 1.°–3.°; el resto (4.° en
     // adelante o un empate en el mismo puesto) sigue en la lista.
     final onPodium = {
-      for (final position in [1, 2, 3])
-        category.podium.where((p) => p.position == position).firstOrNull,
+      if (winner != null)
+        for (final position in [1, 2, 3])
+          category.podium.where((p) => p.position == position).firstOrNull,
     }..remove(null);
     final rest = category.podium.where((p) => !onPodium.contains(p)).toList();
     return Container(
@@ -109,9 +111,11 @@ class _CategoryCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(
                   AppSpacing.m, 0, AppSpacing.m, AppSpacing.m),
               child: Text(
-                  SettingsCopy.of(context)
-                      .t('Esta categoría no recibió votos del jurado.'),
-                  style: theme.textTheme.bodyMedium),
+                  SettingsCopy.of(context).t(showTieStatus
+                      ? 'Empate en 1.º puesto — Pendiente de voto de desempate'
+                      : 'Esta categoría no recibió votos del jurado.'),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: showTieStatus ? FontWeight.w700 : null)),
             )
           else
             _AnimatedPodium(category: category),

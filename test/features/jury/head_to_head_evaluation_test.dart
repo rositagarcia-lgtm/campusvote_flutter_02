@@ -56,7 +56,13 @@ void main() {
     await _pumpDuel(tester, repository);
 
     expect(find.text('VS'), findsOneWidget);
-    expect(find.byIcon(Icons.sports_mma), findsNWidgets(2));
+    // El nuevo diseño usa un badge circular "VS" con constraints 44x44
+    expect(find.byWidgetPredicate((widget) => widget is Container &&
+        widget.decoration is BoxDecoration &&
+        (widget.decoration as BoxDecoration).shape == BoxShape.circle &&
+        widget.constraints?.maxWidth == 44 &&
+        widget.constraints?.maxHeight == 44),
+        findsOneWidget);
     expect(find.text('Criterio Grupo 1'), findsOneWidget);
     expect(find.text('Criterio Grupo 2'), findsNothing);
 
@@ -100,7 +106,8 @@ void main() {
 
     expect(repository.finalizedProjects,
         unorderedEquals(['project-1', 'project-2']));
-    expect(find.textContaining('Duelo finalizado.'), findsOneWidget);
+    // Nuevo mensaje: "Duelo finalizado — Definido por rúbrica"
+    expect(find.textContaining('Duelo finalizado'), findsOneWidget);
     expect(find.text('Volver a la feria'), findsOneWidget);
   });
 
@@ -127,7 +134,8 @@ void main() {
       repository.finalizedProjects.where((id) => id == 'project-2'),
       hasLength(1),
     );
-    expect(find.textContaining('Duelo finalizado.'), findsOneWidget);
+    // Nuevo mensaje: "Duelo finalizado — Definido por rúbrica"
+    expect(find.textContaining('Duelo finalizado'), findsOneWidget);
   });
 }
 
@@ -198,7 +206,8 @@ Future<void> _markBothGroups(WidgetTester tester) async {
 Future<void> _confirmDuelSubmission(WidgetTester tester) async {
   await tester.tap(find.text('Finalizar duelo y enviar rúbricas (2/2)'));
   await tester.pumpAndSettle();
-  await tester.tap(find.widgetWithText(FilledButton, 'Finalizar duelo'));
+  // El modal ahora usa "Confirmar envío" como texto del botón principal
+  await tester.tap(find.widgetWithText(FilledButton, 'Confirmar envío'));
   await tester.pumpAndSettle();
 }
 

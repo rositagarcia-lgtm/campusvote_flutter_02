@@ -81,7 +81,7 @@ class _PendingResults extends StatelessWidget {
               Expanded(
                 child: Text(
                   SettingsCopy.of(context).t(
-                    'Gana el proyecto más votado por el jurado de cada categoría; un empate lo decide el puntaje de la rúbrica. Los votos son secretos.',
+                    'Gana el proyecto con mayor promedio de rúbrica (/20) de cada categoría; en caso de empate, lo decide el voto del jurado.',
                   ),
                   style: muted,
                 ),

@@ -127,7 +127,8 @@ const appTranslations = <String, String>{
   'Enviar enlace de recuperación': 'Send recovery link',
   'Escribe el correo asociado a tu cuenta. Si está registrado, recibirás un enlace para crear una contraseña nueva.':
       'Enter the email linked to your account. If it is registered, you will receive a link to create a new password.',
-  'Esta feria aún no tiene proyectos evaluables': 'This fair has no projects to evaluate yet',
+  'Esta feria aún no tiene proyectos evaluables':
+      'This fair has no projects to evaluate yet',
   'FERIA ASIGNADA': 'ASSIGNED FAIR',
   'FLUJO DEL JURADO': 'JURY FLOW',
   'Feria asignada': 'Assigned fair',
@@ -156,9 +157,11 @@ const appTranslations = <String, String>{
   'Evolución por periodo': 'Progress by period',
   'ALUMNOS': 'STUDENTS',
   'Comentarios anónimos': 'Anonymous comments',
-  'Tus alumnos no dejaron comentarios.': 'Your students did not leave comments.',
+  'Tus alumnos no dejaron comentarios.':
+      'Your students did not leave comments.',
   'RESULTADOS EN CAMINO': 'RESULTS ON THE WAY',
-  'La jornada de evaluación sigue abierta': 'The evaluation period is still open',
+  'La jornada de evaluación sigue abierta':
+      'The evaluation period is still open',
   'Tus resultados aparecen cuando termine, para que nadie vea resultados parciales mientras los alumnos evalúan.':
       'Your results appear when it ends, so nobody sees partial results while students are still evaluating.',
   'SIN RESPUESTAS': 'NO RESPONSES',
@@ -171,7 +174,8 @@ const appTranslations = <String, String>{
   'Aún no hay comentarios de mejora.': 'There are no improvement comments yet.',
   '¡Gracias! Tu opinión quedó guardada.': 'Thanks! Your feedback was saved.',
   'Mira el podio de cada categoría': 'See the podium for each category',
-  'Esta categoría no recibió votos del jurado.': 'This category received no jury votes.',
+  'Esta categoría no recibió votos del jurado.':
+      'This category received no jury votes.',
   'Reintentar estado de declaración': 'Retry declaration status',
   'Firmar declaración para evaluar': 'Sign the declaration to evaluate',
   'Ir a la votación oficial': 'Go to the official vote',
@@ -221,8 +225,10 @@ const appTranslations = <String, String>{
   'Ver': 'View',
   'Resultados oficiales': 'Official results',
   'Ver mis certificados': 'View my certificates',
-  'Gana el proyecto más votado por el jurado de cada categoría; un empate lo decide el puntaje de la rúbrica. Los votos son secretos.':
-      'The project with the most jury votes in each category wins; a tie is decided by the rubric score. Votes are secret.',
+  'Gana el proyecto con mayor promedio de rúbrica (/20) de cada categoría; en caso de empate, lo decide el voto del jurado.':
+      'The project with the highest rubric average (/20) in each category wins; in case of a tie, the jury vote decides.',
+  'Empate en 1.º puesto — Pendiente de voto de desempate':
+      'Tie for 1st place — Awaiting tie-break vote',
   'Tu proyecto': 'Your project',
   'El mejor calificado por los alumnos. No cambia el resultado del jurado.':
       'The highest rated by students. It does not change the jury result.',

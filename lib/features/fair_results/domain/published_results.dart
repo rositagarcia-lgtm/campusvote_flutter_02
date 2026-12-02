@@ -53,16 +53,30 @@ class PodiumEntry {
 }
 
 class CategoryPodium {
-  const CategoryPodium({required this.name, required this.podium});
+  const CategoryPodium({
+    required this.name,
+    required this.podium,
+    this.tieUnresolved = false,
+  });
 
   final String name;
   final List<PodiumEntry> podium;
+  final bool tieUnresolved;
 
-  PodiumEntry? get winner =>
-      podium.where((p) => p.position == 1).firstOrNull;
+  /// Un empate explícito o varios proyectos en el puesto 1 no tienen ganador.
+  bool get hasTieForFirst =>
+      tieUnresolved || podium.where((p) => p.position == 1).length > 1;
+
+  /// Solo hay ganador cuando el puesto 1 es único.
+  PodiumEntry? get winner {
+    if (hasTieForFirst) return null;
+    final first = podium.where((p) => p.position == 1).toList();
+    return first.length == 1 ? first.single : null;
+  }
 
   factory CategoryPodium.fromJson(Map<String, dynamic> json) => CategoryPodium(
         name: '${json['category_name'] ?? 'Sin categoría'}',
+        tieUnresolved: json['tie_unresolved'] == true,
         podium: [
           for (final p in _list(json['podium'])) PodiumEntry.fromJson(p),
         ]..sort((a, b) => a.position.compareTo(b.position)),

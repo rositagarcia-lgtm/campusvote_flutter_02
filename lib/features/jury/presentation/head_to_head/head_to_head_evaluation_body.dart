@@ -37,7 +37,11 @@ class HeadToHeadEvaluationBody extends ConsumerWidget {
   final bool savingDrafts;
   final void Function(int group, RubricArgs currentArgs) onGroupSelected;
   final ValueChanged<List<RubricArgs>> onSaveDrafts;
-  final ValueChanged<List<RubricArgs>> onFinalize;
+  final void Function(
+    List<RubricArgs> args,
+    List<RubricFormState> states,
+    List<FairProjectModel> projects,
+  ) onFinalize;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -142,7 +146,14 @@ class HeadToHeadEvaluationBody extends ConsumerWidget {
                     AppSpacing.m,
                     AppSpacing.s,
                   ),
-                  child: HeadToHeadScoreboard(projects: teams, states: states),
+                  child: HeadToHeadScoreboard(
+                    projects: teams,
+                    states: states,
+                    activeGroup: selectedGroup,
+                    onGroupTap: !wide && !finalizing && !savingDrafts
+                        ? (group) => onGroupSelected(group, args[group])
+                        : null,
+                  ),
                 ),
                 if (!wide) _groupSelector(copy, states, args),
                 const SizedBox(height: AppSpacing.s),
@@ -183,7 +194,7 @@ class HeadToHeadEvaluationBody extends ConsumerWidget {
                     readyCount: readyCount,
                     finalizing: finalizing,
                     savingDrafts: savingDrafts,
-                    onFinalize: () => onFinalize(args),
+                    onFinalize: () => onFinalize(args, states, teams),
                     onSaveDrafts: () => onSaveDrafts(args),
                   ),
               ],

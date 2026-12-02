@@ -70,7 +70,8 @@ class _ResultsBody extends StatelessWidget {
           AppMotion.reveal(i++, _MyProjectBanner(result: mine)),
           const SizedBox(height: AppSpacing.s),
         ],
-        if (AppFeatures.studentCertificates && results.myProjects.isNotEmpty) ...[
+        if (AppFeatures.studentCertificates &&
+            results.myProjects.isNotEmpty) ...[
           OutlinedButton.icon(
             onPressed: () => context.push('/certificados'),
             icon: const Icon(PhosphorIconsRegular.certificate),
@@ -87,7 +88,7 @@ class _ResultsBody extends StatelessWidget {
         const SizedBox(height: AppSpacing.l),
         Text(
           SettingsCopy.of(context).t(
-            'Gana el proyecto más votado por el jurado de cada categoría; un empate lo decide el puntaje de la rúbrica. Los votos son secretos.',
+            'Gana el proyecto con mayor promedio de rúbrica (/20) de cada categoría; en caso de empate, lo decide el voto del jurado.',
           ),
           style: theme.textTheme.bodySmall,
         ),

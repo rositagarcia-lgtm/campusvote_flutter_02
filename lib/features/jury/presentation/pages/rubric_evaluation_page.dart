@@ -55,7 +55,31 @@ class _RubricEvaluationPageState extends ConsumerState<RubricEvaluationPage> {
       RubricArgs(fairId: widget.fairId, projectId: widget.projectId);
 
   Future<void> _finalizeRubric({required bool returnToList}) async {
-    final confirmed = await confirmRubricSaveDialog(context);
+    final state = ref.read(rubricFormProvider(_args));
+    final evaluation = state.evaluation;
+    double score = 0;
+    String projectName = '';
+    if (evaluation != null) {
+      projectName = evaluation.projectName ?? '';
+      if (evaluation.submitted && evaluation.score != null) {
+        score = evaluation.score!;
+      } else {
+        final criteria =
+            evaluation.rubric.criteria.where((c) => c.isActive);
+        final maximum = criteria.fold<double>(
+            0, (sum, c) => sum + c.points);
+        if (maximum > 0) {
+          final awarded = criteria.fold<double>(
+              0, (sum, c) => sum + (state.answers[c.id] ?? 0));
+          score = (awarded / maximum * 20).clamp(0, 20);
+        }
+      }
+    }
+    final confirmed = await confirmRubricSaveDialog(
+      context,
+      score: score,
+      projectName: projectName,
+    );
     if (!confirmed || !mounted) return;
 
     final saved = await ref.read(rubricFormProvider(_args).notifier).save(

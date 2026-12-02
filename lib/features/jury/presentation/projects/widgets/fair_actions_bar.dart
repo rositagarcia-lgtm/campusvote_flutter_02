@@ -34,20 +34,20 @@ FairCompletionAction fairCompletionAction(VotingStatusModel? status) {
 
 String fairCompletionLabel(FairCompletionAction action) => switch (action) {
       FairCompletionAction.verifyStatus => 'Actualizar estado',
-      FairCompletionAction.tieVote => 'Ir a votación de desempate',
+      FairCompletionAction.tieVote => 'Ir a votaciÃ³n de desempate',
       FairCompletionAction.progress => 'Ver progreso y resumen',
     };
 
-/// Accesos a progreso y votación oficial.
+/// Accesos a progreso y votaciÃ³n oficial.
 ///
-/// Viven aquí, con etiqueta visible, en lugar de ser iconos sueltos en la barra
-/// superior: en pantallas estrechas el texto es lo que explica la acción.
+/// Viven aquÃ­, con etiqueta visible, en lugar de ser iconos sueltos en la barra
+/// superior: en pantallas estrechas el texto es lo que explica la acciÃ³n.
 class FairActionsBar extends ConsumerWidget {
   const FairActionsBar({super.key, required this.fairId, this.locked = false});
 
   final String fairId;
 
-  /// Sin declaración firmada tampoco se vota.
+  /// Sin declaraciÃ³n firmada tampoco se vota.
   final bool locked;
 
   @override
@@ -129,7 +129,7 @@ class _LoadingActionsBar extends StatelessWidget {
         const SizedBox(height: AppSpacing.s),
         AppButton(
           label: copy.t(
-            locked ? 'Votación (firma primero)' : 'Verificando rúbricas...',
+            locked ? 'VotaciÃ³n (firma primero)' : 'Verificando rÃºbricas...',
           ),
           icon: locked
               ? PhosphorIconsRegular.lockSimple
@@ -169,21 +169,21 @@ class _ErrorActionsBar extends StatelessWidget {
         const SizedBox(height: AppSpacing.s),
         if (locked) ...[
           AppButton(
-            label: copy.t('Votación (firma primero)'),
+            label: copy.t('VotaciÃ³n (firma primero)'),
             icon: PhosphorIconsRegular.lockSimple,
             dense: true,
             onPressed: null,
           ),
         ] else ...[
           AppButton.outlined(
-            label: copy.t('No se pudo verificar rúbricas'),
+            label: copy.t('No se pudo verificar rÃºbricas'),
             icon: PhosphorIconsRegular.warning,
             dense: true,
             onPressed: onRetry,
           ),
           const SizedBox(height: AppSpacing.s),
           AppButton(
-            label: copy.t('Votación oficial'),
+            label: copy.t('VotaciÃ³n oficial'),
             icon: PhosphorIconsRegular.checkSquareOffset,
             dense: true,
             onPressed: null,
@@ -228,7 +228,7 @@ class _ActionsBarContent extends StatelessWidget {
       onPressed: () => context.push('/jury/fair/$fairId/progress'),
     );
 
-    // Determinar si hay alguna categoría con rúbricas pendientes o sin proyectos
+    // Determinar si hay alguna categorÃ­a con rÃºbricas pendientes o sin proyectos
     final hasAnyPending = globalProgress == null
         ? categoryProgress.isEmpty ||
             categoryProgress.values.any((p) => !p.allSubmitted)
@@ -243,17 +243,26 @@ class _ActionsBarContent extends StatelessWidget {
     VoidCallback? voteOnPressed;
 
     if (locked) {
-      voteLabel = copy.t('Votación (firma primero)');
+      voteLabel = copy.t('VotaciÃ³n (firma primero)');
       voteIcon = PhosphorIconsRegular.lockSimple;
       voteOnPressed = null;
+    } else if (hasActiveTie == true &&
+        (votingStatus?.categories.any((c) =>
+                c.tieBreakerActive &&
+                !c.hasVoted &&
+                (categoryProgress[c.id]?.allSubmitted ?? false)) ??
+            false)) {
+      voteLabel = copy.t('Ir a votación de desempate');
+      voteIcon = PhosphorIconsRegular.checkSquareOffset;
+      voteOnPressed = () => context.push('/jury/fair/$fairId/vote');
     } else if (hasAnyPending) {
       final totalPending = globalProgress?.pendingProjects ??
           pendingCategories.fold<int>(0, (sum, p) => sum + p.pendingCount);
       voteLabel = totalPending > 0
           ? copy.t(hasActiveTie == true
-              ? 'Completa $totalPending rúbrica(s) para votar el desempate'
-              : 'Completa $totalPending rúbrica(s)')
-          : copy.t('Completa las rúbricas de tu categoría');
+              ? 'Completa $totalPending rÃºbrica(s) para votar el desempate'
+              : 'Completa $totalPending rÃºbrica(s)')
+          : copy.t('Completa las rÃºbricas de tu categorÃ­a');
       voteIcon = PhosphorIconsRegular.lockSimple;
       voteOnPressed = null;
     } else if (hasActiveTie == null && tieStatusFailed) {
@@ -267,11 +276,11 @@ class _ActionsBarContent extends StatelessWidget {
     } else if (hasActiveTie == false) {
       voteLabel = copy.t(hasCompletedTie
           ? 'Voto de desempate emitido'
-          : 'Sin empate activo; el resultado depende de la rúbrica');
+          : 'Sin empate activo; el resultado depende de la rÃºbrica');
       voteIcon = PhosphorIconsRegular.checkCircle;
       voteOnPressed = null;
     } else {
-      voteLabel = copy.t('Votación de desempate');
+      voteLabel = copy.t('VotaciÃ³n de desempate');
       voteIcon = PhosphorIconsRegular.warning;
       voteOnPressed = () => context.push('/jury/fair/$fairId/vote');
     }
@@ -334,15 +343,15 @@ class _CompletedRubricsActions extends StatelessWidget {
       FairCompletionAction.verifyStatus => copy.t(
           tieStatusFailed
               ? 'No se pudo verificar el desempate. Actualiza el estado.'
-              : 'Se está verificando el estado del desempate.',
+              : 'Se estÃ¡ verificando el estado del desempate.',
         ),
       FairCompletionAction.tieVote => copy.t(
-          'Todas las rúbricas fueron enviadas. Hay empate por rúbrica y falta elegir el desempate.',
+          'Todas las rÃºbricas fueron enviadas. Hay empate por rÃºbrica y falta elegir el desempate.',
         ),
       FairCompletionAction.progress => copy.t(
           hasRecordedTie
-              ? 'Todas las rúbricas fueron enviadas. Tu voto de desempate quedó registrado.'
-              : 'Todas las rúbricas fueron enviadas. El ganador se define por puntaje de rúbrica.',
+              ? 'Todas las rÃºbricas fueron enviadas. Tu voto de desempate quedÃ³ registrado.'
+              : 'Todas las rÃºbricas fueron enviadas. El ganador se define por puntaje de rÃºbrica.',
         ),
     };
     final label = copy.t(fairCompletionLabel(action));

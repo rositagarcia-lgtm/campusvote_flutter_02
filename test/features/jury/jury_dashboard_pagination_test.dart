@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:campusvote_flutter/features/auth/domain/repositories/auth_repository.dart';
+import 'package:campusvote_flutter/features/auth/presentation/state/auth_controller.dart';
+import 'package:campusvote_flutter/features/auth/presentation/state/auth_providers.dart';
 import 'package:campusvote_flutter/features/jury/data/models/jury_models.dart';
 import 'package:campusvote_flutter/features/jury/domain/repositories/jury_repository.dart';
 import 'package:campusvote_flutter/features/jury/presentation/providers/data/jury_dependencies.dart';
@@ -35,6 +40,14 @@ class _TwoPageAssignmentsRepo implements JuryRepository {
 void main() {
   test('el dashboard del jurado recorre todas las páginas', () async {
     final container = ProviderContainer(overrides: [
+      authRepositoryProvider.overrideWithValue(_PendingAuthRepository()),
+      authControllerProvider.overrideWith((ref) {
+        final controller = AuthController(ref);
+        controller.patch(
+          const AuthState(initializing: false, authenticated: true),
+        );
+        return controller;
+      }),
       juryRepositoryProvider.overrideWithValue(_TwoPageAssignmentsRepo()),
     ]);
     addTearDown(container.dispose);
@@ -42,4 +55,12 @@ void main() {
     final dashboard = await container.read(juryDashboardProvider.future);
     expect(dashboard.map((f) => f.fairId), ['f-1', 'f-2']);
   });
+}
+
+class _PendingAuthRepository implements AuthRepository {
+  @override
+  Future<bool> hasSession() => Completer<bool>().future;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

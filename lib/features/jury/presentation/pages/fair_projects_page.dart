@@ -10,6 +10,8 @@ import '../../data/models/jury_models.dart';
 import '../../../auth/presentation/state/auth_controller.dart';
 import '../providers/jury_providers.dart';
 import '../projects/fair_projects_body.dart';
+import '../widgets/jury_live_refresh.dart';
+import '../providers/jury_voting_status_provider.dart';
 
 /// `/jury/fair/:fairId` — proyectos de la feria.
 ///
@@ -25,25 +27,35 @@ class FairProjectsPage extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final projects = ref.watch(fairProjectsProvider(fairId));
     final branding = ref.watch(brandingControllerProvider);
-    Future<void> reload() async {
+    Future<void> refresh() async {
       await ref.read(authControllerProvider.notifier).retryBranding();
-      ref.invalidate(fairProjectsProvider(fairId));
-      ref.invalidate(myEvaluationsProvider(fairId));
-      ref.invalidate(juryProgressProvider(fairId));
-      await ref.read(fairProjectsProvider(fairId).future);
+      await ref.read(juryDashboardProvider.notifier).reload();
+      await ref.read(fairProjectsProvider(fairId).notifier).reload();
+      ref.invalidate(juryVotingStatusProvider(fairId));
+      await ref.read(juryVotingStatusProvider(fairId).future);
     }
 
-    return Scaffold(
-      // Progreso, votar y resultados viven ahora en la barra de accesos del
-      // cuerpo, con etiqueta visible, en lugar de tres íconos sin texto.
-      appBar: OrganizationPanelAppBar(
-        branding: branding,
-        section: 'Proyectos',
-        onBack: () => context.pop(),
-      ),
-      body: RefreshIndicator.adaptive(
-        onRefresh: reload,
-        child: _bodyFor(fairId, projects, reload),
+    Future<void> poll() async {
+      await ref.read(juryDashboardProvider.notifier).reload();
+      await ref.read(fairProjectsProvider(fairId).notifier).reload();
+      ref.invalidate(juryVotingStatusProvider(fairId));
+      await ref.read(juryVotingStatusProvider(fairId).future);
+    }
+
+    return JuryLiveRefresh(
+      onRefresh: poll,
+      child: Scaffold(
+        // Progreso, votar y resultados viven ahora en la barra de accesos del
+        // cuerpo, con etiqueta visible, en lugar de tres íconos sin texto.
+        appBar: OrganizationPanelAppBar(
+          branding: branding,
+          section: 'Proyectos',
+          onBack: () => context.pop(),
+        ),
+        body: RefreshIndicator.adaptive(
+          onRefresh: refresh,
+          child: _bodyFor(fairId, projects, refresh),
+        ),
       ),
     );
   }
@@ -54,6 +66,15 @@ Widget _bodyFor(
   AsyncValue<List<FairProjectModel>> projects,
   Future<void> Function() onRetry,
 ) {
+  final value = projects.valueOrNull;
+  if (value != null) {
+    return FairProjectsBody(
+      fairId: fairId,
+      projects: value,
+      refreshError: projects.hasError,
+    );
+  }
+
   switch (projects) {
     case AsyncLoading():
       return const AppLoader();

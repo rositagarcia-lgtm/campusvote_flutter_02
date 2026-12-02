@@ -104,6 +104,31 @@ class NotificationsController extends StateNotifier<NotificationsState> {
     }
   }
 
+  /// Actualiza solo el contador de la campana sin cambiar el estado de carga
+  /// de la lista de notificaciones.
+  Future<void> refreshUnreadCount() async {
+    try {
+      final response = await _ref
+          .read(apiClientProvider)
+          .get(NotificationEndpoints.unreadCount);
+      final body = response.data;
+      if ((response.statusCode ?? 500) >= 400) {
+        throw _NotificationRequestFailure(response.statusCode);
+      }
+      if (body is! Map || body['success'] != true) {
+        throw const FormatException('Respuesta de notificaciones inválida');
+      }
+      final data = body['data'];
+      final count = data is Map ? data['unread_count'] : null;
+      if (count is! num) {
+        throw const FormatException('Contador de notificaciones inválido');
+      }
+      state = state.copyWith(unreadCount: count.toInt(), clearError: true);
+    } catch (error) {
+      state = state.copyWith(error: _errorMessage(error));
+    }
+  }
+
   Future<void> loadMore() async {
     if (state.loading || !hasMore) return;
     final nextPage = state.page + 1;
@@ -203,7 +228,8 @@ class NotificationsController extends StateNotifier<NotificationsState> {
     if (error is _NotificationRequestFailure) {
       final statusCode = error.statusCode;
       if (statusCode == null) {
-        return action ?? 'No se pudo completar la operación. Inténtalo de nuevo.';
+        return action ??
+            'No se pudo completar la operación. Inténtalo de nuevo.';
       }
       return switch (statusCode) {
         401 => 'Tu sesión venció. Inicia sesión nuevamente.',

@@ -34,10 +34,12 @@ class FairProjectsBody extends ConsumerStatefulWidget {
     super.key,
     required this.fairId,
     required this.projects,
+    this.refreshError = false,
   });
 
   final String fairId;
   final List<FairProjectModel> projects;
+  final bool refreshError;
 
   @override
   ConsumerState<FairProjectsBody> createState() => _FairProjectsBodyState();
@@ -109,6 +111,16 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (widget.refreshError) ...[
+            NoticeBanner(
+              tone: AppTone.warning,
+              icon: PhosphorIconsRegular.warning,
+              message: SettingsCopy.of(context).t(
+                'No se pudo actualizar la lista; se muestran los últimos datos confirmados.',
+              ),
+            ),
+            const SizedBox(height: AppSpacing.m),
+          ],
           Text(
             SettingsCopy.of(context).t('FERIA ASIGNADA'),
             style: theme.textTheme.labelSmall?.copyWith(

@@ -39,9 +39,36 @@ void main() {
       expect(find.text(fairName), findsOneWidget);
       expect(find.text('TERMINÓ'), findsOneWidget);
       expect(find.text('Abrir feria'), findsNothing);
-      expect(find.text('La feria terminó. Tus evaluaciones quedan registradas.'),
+      expect(
+          find.text('La feria terminó. Tus evaluaciones quedan registradas.'),
           findsOneWidget);
     }
+  });
+
+  testWidgets('asignación sin categorías explica que falta la asignación',
+      (tester) async {
+    const fair = FairAssignmentModel(
+      fairId: 'fair-unassigned',
+      organizationId: 'org-1',
+      name: 'Feria pendiente',
+      description: '',
+      status: FairStatus.open,
+      phase: JuryPhase.beforePreview,
+      assignedCategoriesCount: 0,
+    );
+
+    await tester.pumpWidget(_app(fair));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text('Pendiente de asignación de categoría por el organizador.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+          'Verás los proyectos de tu categoría cuando cierre la inscripción.'),
+      findsNothing,
+    );
   });
 
   testWidgets('feria abierta ofrece una sola acción que navega al detalle',

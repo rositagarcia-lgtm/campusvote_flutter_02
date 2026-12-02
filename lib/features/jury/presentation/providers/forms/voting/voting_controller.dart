@@ -22,6 +22,7 @@ class VotingFormController extends StateNotifier<VotingFormState> {
 
   final Ref _ref;
   final String fairId;
+  Future<void>? _silentStatusRefresh;
 
   Future<List<FairProjectModel>> _fetchAllProjects(JuryRepository repo) async {
     final first = await repo.getFairProjects(fairId);
@@ -191,6 +192,45 @@ class VotingFormController extends StateNotifier<VotingFormState> {
         requiresStatusRefresh: true,
         errorMessage: preserveMessage ?? describeJuryError(e),
       );
+    }
+  }
+
+  /// Actualiza solo el estado del servidor, preservando la selección local.
+  Future<void> refreshStatusSilently() async {
+    if (state.submitting) return;
+    final activeRefresh = _silentStatusRefresh;
+    if (activeRefresh != null) return activeRefresh;
+
+    final operation = _refreshStatusSilently();
+    _silentStatusRefresh = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_silentStatusRefresh, operation)) {
+        _silentStatusRefresh = null;
+      }
+    }
+  }
+
+  Future<void> _refreshStatusSilently() async {
+    try {
+      final status = await _ref.read(juryRepositoryProvider).getVotingStatus(
+            fairId,
+          );
+      if (!mounted || state.submitting) return;
+      state = state.copyWith(
+        status: status,
+        requiresStatusRefresh: false,
+        clearError: true,
+      );
+    } catch (error) {
+      if (!mounted) return;
+      final message = describeJuryError(error);
+      if (message == alreadyVotedMessage) {
+        state = _votedState();
+        return;
+      }
+      state = state.copyWith(errorMessage: message);
     }
   }
 

@@ -61,6 +61,13 @@ class _FairPhaseCountdownState extends ConsumerState<FairPhaseCountdown>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _openingTimer?.cancel();
+      _openingTimer = null;
+      return;
+    }
     if (state != AppLifecycleState.resumed || fair.phase != JuryPhase.preview) {
       return;
     }
@@ -74,6 +81,8 @@ class _FairPhaseCountdownState extends ConsumerState<FairPhaseCountdown>
   }
 
   void _scheduleOpeningRefresh() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
     if (fair.phase != JuryPhase.preview || _openingRefreshDone) return;
     final target = fair.reviewOpensAt ?? fair.startsAt;
     if (target == null) return;
@@ -117,9 +126,11 @@ class _FairPhaseCountdownState extends ConsumerState<FairPhaseCountdown>
       doneMessage: switch (phase) {
         JuryPhase.ended =>
           'La feria terminó. Tus evaluaciones quedan registradas.',
-        JuryPhase.beforePreview =>
-          'Verás los proyectos de tu categoría cuando cierre la inscripción.',
-        JuryPhase.preview => 'Ya puedes estudiar los proyectos de tu categoría.',
+        JuryPhase.beforePreview => fair.assignedCategoriesCount == 0
+            ? 'Pendiente de asignación de categoría por el organizador.'
+            : 'Verás los proyectos de tu categoría cuando cierre la inscripción.',
+        JuryPhase.preview =>
+          'Ya puedes estudiar los proyectos de tu categoría.',
         JuryPhase.live =>
           'La feria está en curso: ya puedes evaluar los proyectos asignados.',
       },

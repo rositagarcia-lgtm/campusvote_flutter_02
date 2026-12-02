@@ -1,5 +1,6 @@
 import 'common.dart';
 import 'jury_phase.dart';
+
 /// `GET /fairs/my-assignments` → item de `data[]`.
 class FairAssignmentModel {
   const FairAssignmentModel({
@@ -10,10 +11,12 @@ class FairAssignmentModel {
     required this.status,
     this.imageUrl,
     this.startsAt,
+    this.registrationClosesAt,
     this.endsAt,
     this.assignedAt,
     this.organizationName,
     this.siteName,
+    this.assignedCategoriesCount,
     JuryPhase? phase,
     this.reviewOpensAt,
   }) : _phase = phase;
@@ -25,10 +28,12 @@ class FairAssignmentModel {
   final FairStatus status;
   final String? imageUrl;
   final DateTime? startsAt;
+  final DateTime? registrationClosesAt;
   final DateTime? endsAt;
   final DateTime? assignedAt;
   final String? organizationName;
   final String? siteName;
+  final int? assignedCategoriesCount;
   final JuryPhase? _phase;
 
   /// Inicio de la feria: desde ahí se califica (vista previa → día de feria).
@@ -58,11 +63,20 @@ class FairAssignmentModel {
       status: parseFairStatus(parseText(fair['status'])),
       imageUrl: parseText(fair['image_url'] ?? fair['imageUrl']),
       startsAt: parseDate(fair['starts_at'] ?? fair['startsAt']),
+      registrationClosesAt: parseDate(
+        fair['registration_closes_at'] ?? fair['registrationClosesAt'],
+      ),
       endsAt: parseDate(fair['ends_at'] ?? fair['endsAt']),
       assignedAt: parseDate(json['assigned_at'] ?? json['assignedAt']),
       organizationName:
           parseText(fair['organization_name'] ?? fair['organizationName']),
       siteName: parseText(fair['site_name'] ?? fair['siteName']),
+      assignedCategoriesCount: int.tryParse(
+        (json['assigned_categories_count'] ??
+                fair['assigned_categories_count'] ??
+                '')
+            .toString(),
+      ),
       phase: parseJuryPhase(parseText(fair['phase'])),
       reviewOpensAt: parseDate(fair['review_opens_at']),
     );
@@ -70,6 +84,8 @@ class FairAssignmentModel {
 
   Map<String, dynamic> toJson() => {
         'assigned_at': assignedAt?.toIso8601String(),
+        if (assignedCategoriesCount != null)
+          'assigned_categories_count': assignedCategoriesCount,
         'fair': {
           'id': fairId,
           'organization_id': organizationId,
@@ -80,6 +96,7 @@ class FairAssignmentModel {
           'status': status.name.toUpperCase(),
           'image_url': imageUrl,
           'starts_at': startsAt?.toIso8601String(),
+          'registration_closes_at': registrationClosesAt?.toIso8601String(),
           'ends_at': endsAt?.toIso8601String(),
           if (_phase != null) 'phase': juryPhaseCode(_phase),
           'review_opens_at': reviewOpensAt?.toIso8601String(),
@@ -158,5 +175,3 @@ class FairProjectModel {
         'stand': {'id': standId, 'code': standCode},
       };
 }
-
-

@@ -35,24 +35,28 @@ class JuryDashboardOverview extends StatelessWidget {
     final firstName = firstNameOf(this.firstName);
     final isDark = theme.brightness == Brightness.dark;
     final data = progress.valueOrNull;
-    final percentage =
-        progress.isLoading || progress.hasError ? null : data?.percentage;
-    final progressLabel = progress.isLoading
+    final percentage = data?.percentage;
+    final initialLoading = progress.isLoading && data == null;
+    final unavailable = progress.hasError && data == null;
+    final progressLabel = initialLoading
         ? 'Cargando'
-        : progress.hasError
+        : unavailable
             ? 'No disponible'
             : percentage == null
                 ? 'Sin datos'
                 : '$percentage%';
-    final detail = progress.isLoading
+    final detail = initialLoading
         ? 'Consultando las evaluaciones registradas'
-        : progress.hasError
+        : unavailable
             ? 'No se pudo consultar el avance. Desliza para reintentar.'
             : data == null || data.total == 0
                 ? 'Aún no hay proyectos evaluables en tus ferias abiertas.'
                 : (copy.isEnglish
                     ? '${data.completed} of ${data.total} projects evaluated in open fairs'
                     : '${data.completed} de ${data.total} proyectos evaluados en ferias abiertas');
+    final visibleDetail = progress.hasError && data != null
+        ? '$detail · ${copy.t('No se pudo actualizar; se muestra el último avance confirmado.')}'
+        : detail;
 
     return Container(
       padding: const EdgeInsets.all(AppSpacing.xl),
@@ -141,7 +145,8 @@ class JuryDashboardOverview extends StatelessWidget {
                           size: 20, color: accent),
                       const SizedBox(width: AppSpacing.s),
                       Expanded(
-                        child: Text(SettingsCopy.of(context).t('Avance de rúbricas'),
+                        child: Text(
+                            SettingsCopy.of(context).t('Avance de rúbricas'),
                             style: theme.textTheme.titleSmall
                                 ?.copyWith(fontWeight: FontWeight.w700)),
                       ),
@@ -158,18 +163,18 @@ class JuryDashboardOverview extends StatelessWidget {
                           )),
                     ],
                   ),
-                  if (percentage != null || progress.isLoading) ...[
+                  if (percentage != null || initialLoading) ...[
                     const SizedBox(height: AppSpacing.m),
                     ClipRRect(
                       borderRadius: AppRadii.rMedium,
-                      child: percentage == null
+                      child: initialLoading
                           ? LinearProgressIndicator(
                               minHeight: 8,
                               color: accent,
                               backgroundColor: accent.withValues(alpha: 0.13),
                             )
                           : TweenAnimationBuilder<double>(
-                              tween: Tween(begin: 0, end: percentage / 100),
+                              tween: Tween(begin: 0, end: percentage! / 100),
                               duration: AppMotion.reduced(context)
                                   ? Duration.zero
                                   : AppMotion.slow,
@@ -185,7 +190,7 @@ class JuryDashboardOverview extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.s),
-                  Text(copy.t(detail),
+                  Text(copy.t(visibleDetail),
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: colors.onSurfaceVariant,
                       )),

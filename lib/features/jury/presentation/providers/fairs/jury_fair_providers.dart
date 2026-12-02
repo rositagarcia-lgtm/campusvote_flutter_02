@@ -7,13 +7,14 @@ import '../../../data/models/jury_models.dart';
 import '../data/jury_dependencies.dart';
 import '../jury_state.dart';
 
-
 /// `GET /fairs/my-assignments`
 final juryDashboardProvider =
     AsyncNotifierProvider<JuryDashboardNotifier, List<FairAssignmentModel>>(
         JuryDashboardNotifier.new);
 
 class JuryDashboardNotifier extends AsyncNotifier<List<FairAssignmentModel>> {
+  Future<void>? _reloadOperation;
+
   Future<List<FairAssignmentModel>> _loadAll() async {
     if (!ref.read(authControllerProvider).authenticated) {
       return const [];
@@ -31,8 +32,25 @@ class JuryDashboardNotifier extends AsyncNotifier<List<FairAssignmentModel>> {
   Future<List<FairAssignmentModel>> build() => _loadAll();
 
   Future<void> reload() async {
-    state = const AsyncLoading();
-    state = await AsyncValue.guard(_loadAll);
+    final activeReload = _reloadOperation;
+    if (activeReload != null) return activeReload;
+
+    final previous = state;
+    final operation = _loadAll().then<void>(
+      (assignments) => state = AsyncData(assignments),
+      onError: (Object error, StackTrace stackTrace) {
+        state = AsyncError<List<FairAssignmentModel>>(
+          error,
+          stackTrace,
+        ).copyWithPrevious(previous);
+      },
+    );
+    _reloadOperation = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_reloadOperation, operation)) _reloadOperation = null;
+    }
   }
 }
 
@@ -49,7 +67,6 @@ final juryFairAssignmentProvider =
 final juryFairInPreviewProvider = Provider.family<bool, String>((ref, fairId) =>
     ref.watch(juryFairAssignmentProvider(fairId))?.phase == JuryPhase.preview);
 
-
 /// `GET /fairs/:fairId/projects` — NO se re-filtra en Flutter (regla 7).
 final fairProjectsProvider = AsyncNotifierProvider.family<FairProjectsNotifier,
     List<FairProjectModel>, String>(
@@ -58,8 +75,9 @@ final fairProjectsProvider = AsyncNotifierProvider.family<FairProjectsNotifier,
 
 class FairProjectsNotifier
     extends FamilyAsyncNotifier<List<FairProjectModel>, String> {
-  @override
-  Future<List<FairProjectModel>> build(String fairId) async {
+  Future<void>? _reloadOperation;
+
+  Future<List<FairProjectModel>> _loadAll(String fairId) async {
     final repository = ref.read(juryRepositoryProvider);
     final first = await repository.getFairProjects(fairId);
     final projects = [...first.items];
@@ -69,9 +87,32 @@ class FairProjectsNotifier
     }
     return projects;
   }
+
+  @override
+  Future<List<FairProjectModel>> build(String fairId) => _loadAll(fairId);
+
+  Future<void> reload() async {
+    final activeReload = _reloadOperation;
+    if (activeReload != null) return activeReload;
+
+    final previous = state;
+    final operation = _loadAll(arg).then<void>(
+      (projects) => state = AsyncData(projects),
+      onError: (Object error, StackTrace stackTrace) {
+        state = AsyncError<List<FairProjectModel>>(
+          error,
+          stackTrace,
+        ).copyWithPrevious(previous);
+      },
+    );
+    _reloadOperation = operation;
+    try {
+      await operation;
+    } finally {
+      if (identical(_reloadOperation, operation)) _reloadOperation = null;
+    }
+  }
 }
-
-
 
 // â”€â”€ Mis evaluaciones â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 
@@ -100,7 +141,6 @@ class MyEvaluationsNotifier
 }
 
 // -- Progreso de rúbricas por categoría (para habilitar votación) ------------
-
 
 /// Progreso de rÃºbricas por categorÃ­a para una feria.
 /// Reutiliza `fairProjectsProvider` y `myEvaluationsProvider` (sin `limit: 200`)

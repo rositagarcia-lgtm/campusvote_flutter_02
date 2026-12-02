@@ -3,8 +3,8 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../providers/forms/jury_rubric_provider.dart';
-import '../providers/data/jury_dependencies.dart';
+import '../providers/jury_providers.dart';
+import '../providers/jury_voting_status_provider.dart';
 import '../state/rubric_state.dart';
 
 /// Reintenta las rúbricas bloqueadas al comenzar la feria y al volver a la app.
@@ -29,6 +29,7 @@ class _RubricAvailabilityRefreshState
     extends ConsumerState<RubricAvailabilityRefresh>
     with WidgetsBindingObserver {
   Timer? _timer;
+  Timer? _pollingTimer;
   bool _retriedAtOpening = false;
   bool _retriedAfterOpening = false;
   bool _delayedCheckScheduled = false;
@@ -38,7 +39,10 @@ class _RubricAvailabilityRefreshState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _scheduleOpeningRetry();
+      if (mounted) {
+        _scheduleOpeningRetry();
+        _startPolling();
+      }
     });
   }
 
@@ -59,16 +63,47 @@ class _RubricAvailabilityRefreshState
   @override
   void dispose() {
     _timer?.cancel();
+    _pollingTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed) _reloadWaitingRubrics();
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.detached) {
+      _timer?.cancel();
+      _pollingTimer?.cancel();
+      _pollingTimer = null;
+    } else if (state == AppLifecycleState.resumed) {
+      _startPolling();
+      _scheduleOpeningRetry();
+      _refreshMetadata();
+      _reloadWaitingRubrics();
+    }
+  }
+
+  void _startPolling() {
+    if (_pollingTimer != null) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
+    _pollingTimer = Timer.periodic(const Duration(seconds: 15), (_) {
+      _refreshMetadata();
+    });
+  }
+
+  void _refreshMetadata() {
+    if (!mounted || widget.rubrics.isEmpty) return;
+    final fairId = widget.rubrics.first.fairId;
+    unawaited(ref.read(juryDashboardProvider.notifier).reload());
+    unawaited(ref.read(fairProjectsProvider(fairId).notifier).reload());
+    ref.invalidate(juryVotingStatusProvider(fairId));
   }
 
   void _scheduleOpeningRetry() {
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (lifecycle != null && lifecycle != AppLifecycleState.resumed) return;
     final opensAt = widget.opensAt;
     if (opensAt == null || _retriedAtOpening) return;
     final delay = opensAt.difference(DateTime.now());
@@ -80,7 +115,11 @@ class _RubricAvailabilityRefreshState
   }
 
   void _retryBlockedRubrics() {
-    if (!mounted) return;
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    if (!mounted ||
+        (lifecycle != null && lifecycle != AppLifecycleState.resumed)) {
+      return;
+    }
     final blocked = <RubricArgs>[];
     var loading = false;
     for (final args in widget.rubrics) {

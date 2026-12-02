@@ -2,19 +2,21 @@ import '../auth/domain/entities/auth_role.dart';
 
 /// A dónde lleva un aviso al tocarlo.
 ///
-/// Los resultados publicados no abren la lista de proyectos: con la feria
-/// cerrada el servidor rechaza esa lista y la pantalla queda en error.
+/// Una feria cerrada no abre sus proyectos: el aviso dice que ya cerró.
+/// Los resultados publicados van al podio.
 String? notificationPath({
   required String kind,
   required String? role,
   String? fairId,
   String? projectId,
+  bool fairClosed = false,
 }) {
   final fair = fairId?.trim() ?? '';
   final project = projectId?.trim() ?? '';
   if (kind == 'RESULTS_PUBLISHED' && fair.isNotEmpty) {
     return '/resultados/${Uri.encodeComponent(fair)}';
   }
+  if (fairClosed && fair.isNotEmpty) return '/feria-cerrada';
   if (role == AuthRole.student && project.isNotEmpty &&
       (kind == 'RATING_RECEIVED' || kind == 'PROJECT_REVIEWED' || kind == 'PROJECT_COMMENTED')) {
     final query = fair.isEmpty ? '' : '?fair=${Uri.encodeComponent(fair)}';

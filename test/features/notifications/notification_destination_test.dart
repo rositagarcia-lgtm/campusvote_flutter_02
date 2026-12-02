@@ -26,6 +26,25 @@ void main() {
       notificationPath(kind: 'FAIR_OPENED', role: AuthRole.teacher, fairId: 'f'),
       '/jury/fair/f',
     );
+    expect(
+      notificationPath(
+        kind: 'FAIR_OPENED',
+        role: AuthRole.jury,
+        fairId: 'f',
+        fairClosed: true,
+      ),
+      '/feria-cerrada',
+    );
+    expect(
+      notificationPath(
+        kind: 'RATING_RECEIVED',
+        role: AuthRole.student,
+        fairId: 'f',
+        projectId: 'p',
+        fairClosed: true,
+      ),
+      '/feria-cerrada',
+    );
   });
 
   test('la reseña del jurado abre el proyecto del alumno', () {

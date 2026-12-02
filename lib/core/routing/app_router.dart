@@ -23,6 +23,7 @@ import '../../features/jury/presentation/pages/jury_declaration_page.dart';
 import '../../features/jury/presentation/pages/jury_progress_page.dart';
 import '../../features/jury/presentation/pages/rubric_evaluation_page.dart';
 import '../../features/jury/presentation/pages/voting_page.dart';
+import '../../features/notifications/fair_closed_page.dart';
 import '../../features/notifications/notifications_page.dart';
 import '../../features/settings/presentation/settings_page.dart';
 import '../../features/teaching_evaluation/presentation/pages/teacher_evaluation_page.dart';

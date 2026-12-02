@@ -33,7 +33,10 @@ List<RouteBase> _fairRoutes(WidgetRef ref) => [
         builder: (_, __) => const MyCertificatesPage(),
       ),
       // Escáner del QR del stand (cualquier rol con sesión).
-      GoRoute(path: '/scan', builder: (_, __) => const ScanStandPage()),
+      GoRoute(
+        path: '/feria-cerrada',
+        builder: (_, __) => const FairClosedPage(),
+      ),
       GoRoute(
         path: '/j/invitacion',
         builder: (_, s) => JuryInvitationPage(

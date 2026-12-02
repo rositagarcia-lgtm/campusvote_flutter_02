@@ -14,6 +14,8 @@ import '../../core/widgets/app_status_chip.dart';
 import '../../core/widgets/organization_panel_app_bar.dart';
 import '../settings/presentation/settings_copy.dart';
 import '../auth/presentation/state/auth_controller.dart';
+import '../jury/data/models/jury_models.dart';
+import '../jury/presentation/providers/jury_providers.dart';
 import 'notification_destination.dart';
 import 'notification_item.dart';
 import 'notification_presentation.dart';
@@ -169,11 +171,21 @@ class _NotificationsPageState extends ConsumerState<NotificationsPage> {
     if (!item.isRead && !await controller.markRead(item.id)) return;
     if (!mounted) return;
     final role = ref.read(authControllerProvider).user?.role;
+    final fairId = item.metadata['fair_id']?.toString();
+    final markedClosed =
+        item.metadata['fair_status']?.toString().toUpperCase() == 'CLOSED';
+    final assignment = fairId == null
+        ? null
+        : ref.read(juryFairAssignmentProvider(fairId));
+    final fairClosed = markedClosed ||
+        assignment?.isFinished == true ||
+        assignment?.status == FairStatus.closed;
     final path = notificationPath(
       kind: item.kind,
       role: role,
-      fairId: item.metadata['fair_id']?.toString(),
+      fairId: fairId,
       projectId: item.metadata['project_id']?.toString(),
+      fairClosed: fairClosed,
     );
     if (path != null) context.push(path);
   }

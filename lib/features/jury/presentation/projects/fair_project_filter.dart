@@ -17,6 +17,74 @@ enum FairProjectFilter {
   final String label;
 }
 
+/// Categoría que el jurado puede revisar. Un jurado puede tener varias.
+class ReviewCategoryOption {
+  const ReviewCategoryOption({
+    required this.id,
+    required this.name,
+    required this.headToHead,
+  });
+
+  final String id;
+  final String name;
+  final bool headToHead;
+}
+
+/// Categorías asignadas. Si el estado de votación aún no llega, salen de los proyectos.
+List<ReviewCategoryOption> reviewCategoryOptions({
+  required List<VotingCategory> categories,
+  required List<FairProjectModel> projects,
+}) {
+  if (categories.isNotEmpty) {
+    return [
+      for (final category in categories)
+        if (category.id.isNotEmpty)
+          ReviewCategoryOption(
+            id: category.id,
+            name: category.name,
+            headToHead: category.isHeadToHead,
+          ),
+    ];
+  }
+  final names = <String, String>{};
+  for (final project in projects) {
+    final id = project.categoryId;
+    if (id == null || id.isEmpty) continue;
+    final name = project.categoryName?.trim();
+    names.putIfAbsent(
+      id,
+      () => name == null || name.isEmpty ? 'Categoría' : name,
+    );
+  }
+  return [
+    for (final entry in names.entries)
+      ReviewCategoryOption(id: entry.key, name: entry.value, headToHead: false),
+  ];
+}
+
+/// Conserva la categoría elegida. Si ya no existe, vuelve a la primera.
+ReviewCategoryOption? selectedReviewCategory(
+  List<ReviewCategoryOption> options,
+  String? selectedId,
+) {
+  if (options.isEmpty) return null;
+  for (final option in options) {
+    if (option.id == selectedId) return option;
+  }
+  return options.first;
+}
+
+/// Proyectos de una categoría. Sin categoría elegida, devuelve la lista completa.
+List<FairProjectModel> projectsOfCategory({
+  required List<FairProjectModel> projects,
+  required String? categoryId,
+}) {
+  if (categoryId == null) return projects;
+  return projects
+      .where((project) => project.categoryId == categoryId)
+      .toList(growable: false);
+}
+
 /// Keeps head-to-head projects out of the standard, per-project evaluation list.
 List<FairProjectModel> projectsOutsideHeadToHeadCategory({
   required List<FairProjectModel> projects,

@@ -134,6 +134,49 @@ void main() {
       );
     });
 
+    test('con dos categorías deja ver los proyectos de la que se elige', () {
+      const robotics = FairProjectModel(
+        id: 'robot',
+        fairId: 'f1',
+        name: 'Robot',
+        description: '',
+        status: 'APPROVED',
+        categoryId: 'normal',
+        categoryName: 'Robótica',
+      );
+      const duel = FairProjectModel(
+        id: 'duel',
+        fairId: 'f1',
+        name: 'Duelo',
+        description: '',
+        status: 'APPROVED',
+        categoryId: 'versus',
+        categoryName: 'Versus',
+      );
+      const assigned = [
+        VotingCategory(id: 'versus', name: 'Versus', mode: 'HEAD_TO_HEAD', hasVoted: false),
+        VotingCategory(id: 'normal', name: 'Robótica', hasVoted: false),
+      ];
+
+      final options = reviewCategoryOptions(
+        categories: assigned,
+        projects: const [robotics, duel],
+      );
+      expect(options.map((option) => option.id), ['versus', 'normal']);
+      expect(selectedReviewCategory(options, null)?.id, 'versus');
+      expect(selectedReviewCategory(options, 'normal')?.headToHead, isFalse);
+      expect(
+        projectsOfCategory(projects: const [robotics, duel], categoryId: 'normal')
+            .map((project) => project.id),
+        ['robot'],
+      );
+      expect(
+        projectsOfCategory(projects: const [robotics, duel], categoryId: 'versus')
+            .map((project) => project.id),
+        ['duel'],
+      );
+    });
+
     test('el nombre de la feria sale de la asignación del jurado', () {
       const assignments = [
         FairAssignmentModel(

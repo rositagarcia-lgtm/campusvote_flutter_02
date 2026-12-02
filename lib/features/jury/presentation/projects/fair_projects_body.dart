@@ -26,8 +26,8 @@ import '../widgets/fair_phase_countdown.dart';
 
 /// Cuerpo de `/jury/fair/:fairId`: cabecera, progreso, accesos y proyectos.
 ///
-/// Se separa de la pÃ¡gina porque necesita estado propio (el filtro elegido)
-/// mientras la pÃ¡gina solo se encarga del refresco, la app bar y los casos de
+/// Se separa de la página porque necesita estado propio (el filtro elegido)
+/// mientras la página solo se encarga del refresco, la app bar y los casos de
 /// carga.
 class FairProjectsBody extends ConsumerStatefulWidget {
   const FairProjectsBody({
@@ -47,21 +47,30 @@ class FairProjectsBody extends ConsumerStatefulWidget {
 
 class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
   FairProjectFilter _filter = FairProjectFilter.all;
+  String? _categoryId;
+
   @override
   Widget build(BuildContext context) {
     // El progreso alimenta el banner superior sin pedir un endpoint extra.
     final progress = ref.watch(juryProgressProvider(widget.fairId));
     final votingStatus =
         ref.watch(juryVotingStatusProvider(widget.fairId)).asData?.value;
-    final headToHeadCategory =
-        votingStatus?.categories.where((c) => c.isHeadToHead).firstOrNull;
-    final headToHeadProjects = headToHeadCategory == null
-        ? const <FairProjectModel>[]
-        : widget.projects
-            .where((project) =>
-                project.categoryId == headToHeadCategory.id &&
-                project.status == 'APPROVED')
-            .toList(growable: false);
+    final categoryOptions = reviewCategoryOptions(
+      categories: votingStatus?.categories ?? const [],
+      projects: widget.projects,
+    );
+    final selectedCategory =
+        selectedReviewCategory(categoryOptions, _categoryId);
+    final showingDuel = selectedCategory?.headToHead == true;
+    final categoryProjects = projectsOfCategory(
+      projects: widget.projects,
+      categoryId: selectedCategory?.id,
+    );
+    final headToHeadProjects = showingDuel
+        ? categoryProjects
+            .where((project) => project.status == 'APPROVED')
+            .toList(growable: false)
+        : const <FairProjectModel>[];
     final evaluations = ref.watch(myEvaluationsProvider(widget.fairId));
     final assignments = ref.watch(juryDashboardProvider).asData?.value;
     final fairName = fairNameForFairId(
@@ -74,15 +83,15 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
     final canEvaluateDirectly = !preview &&
         progress.hasValue &&
         progress.requireValue.declaration != null;
-    // Paso obligatorio: sin declaraciÃ³n de imparcialidad no hay rÃºbrica ni
-    // voto (el backend tambiÃ©n lo exige).
+    // Paso obligatorio: sin declaración de imparcialidad no hay rúbrica ni
+    // voto (el backend también lo exige).
     final needsDeclaration = !preview &&
         progress.hasValue &&
         progress.requireValue.declaration == null &&
         progress.requireValue.fairStatus == FairStatus.open;
 
-    // Mientras los estados no llegan, no se afirma Â«PendienteÂ»: se sabe si un
-    // proyecto estÃ¡ evaluado solo cuando la API lo ha confirmado.
+    // Mientras los estados no llegan, no se afirma «Pendiente»: se sabe si un
+    // proyecto está evaluado solo cuando la API lo ha confirmado.
     final known = !evaluations.isLoading &&
         !evaluations.hasError &&
         evaluations.valueOrNull != null;
@@ -92,10 +101,9 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
             .map((evaluation) => evaluation.projectId)
             .toSet()
         : <String>{};
-    final regularProjects = projectsOutsideHeadToHeadCategory(
-      projects: widget.projects,
-      headToHeadCategoryId: headToHeadCategory?.id,
-    );
+    final regularProjects = showingDuel
+        ? const <FairProjectModel>[]
+        : categoryProjects;
     final visible = known
         ? filterFairProjects(
             projects: regularProjects,
@@ -116,7 +124,7 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
               tone: AppTone.warning,
               icon: PhosphorIconsRegular.warning,
               message: SettingsCopy.of(context).t(
-                'No se pudo actualizar la lista; se muestran los Ãºltimos datos confirmados.',
+                'No se pudo actualizar la lista; se muestran los últimos datos confirmados.',
               ),
             ),
             const SizedBox(height: AppSpacing.m),
@@ -134,7 +142,7 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
             header: true,
             child: fairName == null
                 ? Text(
-                    SettingsCopy.of(context).t('Proyectos de tu categorÃ­a'),
+                    SettingsCopy.of(context).t('Proyectos de tu categoría'),
                     style: theme.textTheme.headlineMedium
                         ?.copyWith(fontWeight: FontWeight.w800),
                   )
@@ -150,7 +158,7 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
             const SizedBox(height: AppSpacing.l),
           ],
           if (preview && assignment != null) ...[
-            // Vista previa: se estudia sin calificar; el reloj dice cuÃ¡ndo.
+            // Vista previa: se estudia sin calificar; el reloj dice cuándo.
             FairPhaseCountdown(fair: assignment),
             const SizedBox(height: AppSpacing.l),
           ] else ...[
@@ -164,15 +172,35 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
             FairActionsBar(fairId: widget.fairId, locked: needsDeclaration),
           ],
           const SizedBox(height: AppSpacing.xl),
+          if (categoryOptions.length > 1) ...[
+            Wrap(
+              spacing: AppSpacing.s,
+              runSpacing: AppSpacing.s,
+              children: [
+                for (final option in categoryOptions)
+                  ChoiceChip(
+                    label: Text(option.name),
+                    selected: option.id == selectedCategory?.id,
+                    onSelected: (_) => setState(() {
+                      _categoryId = option.id;
+                      _filter = FairProjectFilter.all;
+                    }),
+                  ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.l),
+          ],
           SectionHeader(
-            label: headToHeadCategory != null
-                ? 'COMPETENCIA DIRECTA Â· 2 GRUPOS'
-                : 'TU CATEGORÃA',
-            title: headToHeadCategory != null
+            label: showingDuel
+                ? 'COMPETENCIA DIRECTA · 2 GRUPOS'
+                : 'TU CATEGORÍA',
+            title: showingDuel
                 ? 'Duelo 1 vs 1'
-                : 'Proyectos aprobados',
+                : categoryOptions.length > 1
+                    ? selectedCategory!.name
+                    : 'Proyectos aprobados',
           ),
-          if (headToHeadCategory != null) ...[
+          if (showingDuel && selectedCategory != null) ...[
             const SizedBox(height: AppSpacing.m),
             HeadToHeadMatchupCard(
               projects: headToHeadProjects,
@@ -180,17 +208,11 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
               known: known,
               canEvaluateDirectly: canEvaluateDirectly,
               onOpen: () => context.push(
-                '/jury/fair/${widget.fairId}/head-to-head/${headToHeadCategory.id}',
+                '/jury/fair/${widget.fairId}/head-to-head/${selectedCategory.id}',
               ),
             ),
           ],
-          if (headToHeadCategory == null || regularProjects.isNotEmpty) ...[
-            if (headToHeadCategory != null) const SizedBox(height: AppSpacing.xl),
-            if (headToHeadCategory != null)
-              const SectionHeader(
-                label: 'OTRAS CATEGORÍAS',
-                title: 'Proyectos aprobados',
-              ),
+          if (!showingDuel) ...[
             const SizedBox(height: AppSpacing.m),
             FairProjectFiltersSlot(
               evaluations: evaluations,

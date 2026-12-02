@@ -100,6 +100,40 @@ void main() {
       );
     });
 
+    test('separa la categoría de duelo de las evaluaciones individuales', () {
+      const headToHead = FairProjectModel(
+        id: 'duel-a',
+        fairId: 'f1',
+        name: 'Grupo duelo',
+        description: '',
+        status: 'APPROVED',
+        categoryId: 'head-to-head',
+      );
+      const standard = FairProjectModel(
+        id: 'standard',
+        fairId: 'f1',
+        name: 'Proyecto estándar',
+        description: '',
+        status: 'APPROVED',
+        categoryId: 'standard',
+      );
+
+      expect(
+        projectsOutsideHeadToHeadCategory(
+          projects: const [headToHead, standard],
+          headToHeadCategoryId: 'head-to-head',
+        ).map((project) => project.id),
+        ['standard'],
+      );
+      expect(
+        projectsOutsideHeadToHeadCategory(
+          projects: const [headToHead],
+          headToHeadCategoryId: null,
+        ),
+        [headToHead],
+      );
+    });
+
     test('el nombre de la feria sale de la asignación del jurado', () {
       const assignments = [
         FairAssignmentModel(

@@ -42,6 +42,20 @@ void main() {
     expect(juryRubricGate(describeJuryError(early)), JuryRubricGate.waiting);
   });
 
+  test('el mensaje de espera del servidor también activa la puerta horaria',
+      () {
+    const early = JuryApiException(
+      'Aún no es el momento. Espera a que la feria empiece.',
+      statusCode: 409,
+      code: 'CONFLICT',
+    );
+
+    expect(
+      juryRubricGate(describeJuryError(early)),
+      JuryRubricGate.waiting,
+    );
+  });
+
   test('RUBRICS_INCOMPLETE conserva el mensaje claro del backend', () {
     const incomplete = JuryApiException(
       'No puedes emitir tu voto oficial. Te faltan 2 rúbrica(s) por finalizar en esta categoría.',

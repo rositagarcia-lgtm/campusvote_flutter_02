@@ -163,8 +163,8 @@ const gapTranslations = <String, String>{
       'You will see your category projects when registration closes.',
   'Ya puedes estudiar los proyectos de tu categoría.':
       'You can already study the projects in your category.',
-  'La feria está en curso: evalúa y deja tus reseñas.':
-      'The fair is underway: evaluate and leave your reviews.',
+  'La feria está en curso: ya puedes evaluar los proyectos asignados.':
+      'The fair is underway: you can now evaluate your assigned projects.',
   'Sin datos': 'No data',
   'Consultando las evaluaciones registradas': 'Checking the recorded evaluations',
   'No se pudo consultar el avance. Desliza para reintentar.':

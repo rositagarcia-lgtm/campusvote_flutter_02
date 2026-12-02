@@ -20,7 +20,8 @@ import 'widgets/declaration_gate.dart';
 import 'widgets/fair_actions_bar.dart';
 import 'widgets/banners/fair_progress_banner.dart';
 import 'widgets/fair_project_card.dart';
-import 'widgets/fair_project_filter_bar.dart';
+import 'widgets/fair_project_filters_slot.dart';
+import 'widgets/head_to_head_matchup_card.dart';
 import '../widgets/fair_phase_countdown.dart';
 
 /// Cuerpo de `/jury/fair/:fairId`: cabecera, progreso, accesos y proyectos.
@@ -89,13 +90,17 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
             .map((evaluation) => evaluation.projectId)
             .toSet()
         : <String>{};
+    final regularProjects = projectsOutsideHeadToHeadCategory(
+      projects: widget.projects,
+      headToHeadCategoryId: headToHeadCategory?.id,
+    );
     final visible = known
         ? filterFairProjects(
-            projects: widget.projects,
+            projects: regularProjects,
             filter: _filter,
             submittedIds: submittedIds,
           )
-        : widget.projects;
+        : regularProjects;
 
     return PageScrollBody(
       // Siempre desplazable para que el pull-to-refresh funcione con poco
@@ -157,7 +162,7 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
           ),
           if (headToHeadCategory != null) ...[
             const SizedBox(height: AppSpacing.m),
-            _HeadToHeadMatchupCard(
+            HeadToHeadMatchupCard(
               projects: headToHeadProjects,
               submittedIds: submittedIds,
               known: known,
@@ -167,276 +172,35 @@ class _FairProjectsBodyState extends ConsumerState<FairProjectsBody> {
               ),
             ),
           ],
-          const SizedBox(height: AppSpacing.m),
-          _FiltersSlot(
-            evaluations: evaluations,
-            filter: _filter,
-            projects: widget.projects,
-            submittedIds: submittedIds,
-            onRetry: () => ref.invalidate(myEvaluationsProvider(widget.fairId)),
-            onSelected: (filter) => setState(() => _filter = filter),
-          ),
-          if (visible.isEmpty)
-            const NoticeBanner(
-              tone: AppTone.info,
-              icon: PhosphorIconsRegular.funnelSimpleX,
-              message: 'No hay proyectos en este filtro.',
+          if (headToHeadCategory == null) ...[
+            const SizedBox(height: AppSpacing.m),
+            FairProjectFiltersSlot(
+              evaluations: evaluations,
+              filter: _filter,
+              projects: regularProjects,
+              submittedIds: submittedIds,
+              onRetry: () =>
+                  ref.invalidate(myEvaluationsProvider(widget.fairId)),
+              onSelected: (filter) => setState(() => _filter = filter),
             ),
-          for (final project in visible)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.m),
-              child: FairProjectCard(
-                fairId: widget.fairId,
-                project: project,
-                evaluationSubmitted:
-                    known ? submittedIds.contains(project.id) : null,
+            if (visible.isEmpty)
+              const NoticeBanner(
+                tone: AppTone.info,
+                icon: PhosphorIconsRegular.funnelSimpleX,
+                message: 'No hay proyectos en este filtro.',
               ),
-            ),
+            for (final project in visible)
+              Padding(
+                padding: const EdgeInsets.only(bottom: AppSpacing.m),
+                child: FairProjectCard(
+                  fairId: widget.fairId,
+                  project: project,
+                  evaluationSubmitted:
+                      known ? submittedIds.contains(project.id) : null,
+                ),
+              ),
+          ],
         ],
-      ),
-    );
-  }
-}
-
-/// Filtros de la lista, o el motivo por el que aún no se pueden mostrar.
-///
-/// Los tres estados posibles del endpoint (cargando, fallido, listo) se
-/// resuelven aquí para que el cuerpo no crezca con `if` anidados.
-class _FiltersSlot extends StatelessWidget {
-  const _FiltersSlot({
-    required this.evaluations,
-    required this.filter,
-    required this.projects,
-    required this.submittedIds,
-    required this.onRetry,
-    required this.onSelected,
-  });
-
-  final AsyncValue<List<JuryEvaluationSummaryModel>> evaluations;
-  final FairProjectFilter filter;
-  final List<FairProjectModel> projects;
-  final Set<String> submittedIds;
-  final VoidCallback onRetry;
-  final ValueChanged<FairProjectFilter> onSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    if (evaluations.isLoading) {
-      return const LinearProgressIndicator(minHeight: 2);
-    }
-    if (evaluations.hasError) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const NoticeBanner(
-            tone: AppTone.info,
-            icon: PhosphorIconsRegular.info,
-            message:
-                'No pudimos cargar el estado de las rúbricas. Puedes abrir los proyectos y reintentar aquí.',
-          ),
-          TextButton.icon(
-            onPressed: onRetry,
-            icon: const Icon(PhosphorIconsRegular.arrowClockwise),
-            label: Text(SettingsCopy.of(context).t('Reintentar estados')),
-          ),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        FairProjectFilterBar(
-          selected: filter,
-          projects: projects,
-          submittedIds: submittedIds,
-          onSelected: onSelected,
-        ),
-        const SizedBox(height: AppSpacing.m),
-      ],
-    );
-  }
-}
-
-class _HeadToHeadMatchupCard extends StatelessWidget {
-  const _HeadToHeadMatchupCard({
-    required this.projects,
-    required this.submittedIds,
-    required this.known,
-    required this.canEvaluateDirectly,
-    required this.onOpen,
-  });
-
-  final List<FairProjectModel> projects;
-  final Set<String> submittedIds;
-  final bool known;
-  final bool canEvaluateDirectly;
-  final VoidCallback onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final groupA = projects.isNotEmpty ? projects[0] : null;
-    final groupB = projects.length > 1 ? projects[1] : null;
-
-    Widget slot(FairProjectModel? project, String label) {
-      if (project == null) {
-        return Expanded(
-          child: Container(
-            padding: const EdgeInsets.all(AppSpacing.m),
-            decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest
-                  .withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: theme.colorScheme.outlineVariant),
-            ),
-            child: Column(
-              children: [
-                Text(label, style: theme.textTheme.labelSmall),
-                const SizedBox(height: 4),
-                Text(
-                  'Por definir',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        );
-      }
-      final evaluated = known && submittedIds.contains(project.id);
-      return Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.m),
-          decoration: BoxDecoration(
-            color: evaluated
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.35)
-                : theme.colorScheme.surfaceContainerLow,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: evaluated
-                  ? theme.colorScheme.primary
-                  : theme.colorScheme.outlineVariant,
-            ),
-          ),
-          child: Column(
-            children: [
-              Text(
-                label,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.primary,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                project.name,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-              if (known) ...[
-                const SizedBox(height: 6),
-                Text(
-                  evaluated ? 'Rúbrica enviada' : 'Pendiente',
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: evaluated
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      );
-    }
-
-    final canOpen = projects.length == 2 &&
-        groupA != null &&
-        groupB != null &&
-        canEvaluateDirectly;
-    return Material(
-      color: theme.colorScheme.surface,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: canOpen ? onOpen : null,
-        child: Container(
-          padding: const EdgeInsets.all(AppSpacing.m),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: theme.colorScheme.outlineVariant),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  slot(groupA, 'GRUPO 1'),
-                  Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppSpacing.s),
-                    child: Column(
-                      children: [
-                        Icon(
-                          Icons.sports_mma,
-                          size: 22,
-                          color: theme.colorScheme.primary,
-                        ),
-                        Text(
-                          'VS',
-                          style: theme.textTheme.labelMedium?.copyWith(
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 1.2,
-                          ),
-                        ),
-                        Icon(
-                          Icons.sports_mma,
-                          size: 22,
-                          color: theme.colorScheme.primary,
-                        ),
-                      ],
-                    ),
-                  ),
-                  slot(groupB, 'GRUPO 2'),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.s),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    canOpen
-                        ? PhosphorIconsRegular.notePencil
-                        : PhosphorIconsRegular.lockSimple,
-                    color: canOpen
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.onSurfaceVariant,
-                    size: 18,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    SettingsCopy.of(context).t(canOpen
-                        ? 'Evaluar duelo 1 vs 1'
-                        : groupA == null || groupB == null
-                            ? 'Duelo por definir'
-                            : 'Firma la declaración para evaluar'),
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      color: canOpen
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

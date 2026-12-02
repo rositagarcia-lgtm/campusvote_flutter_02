@@ -17,6 +17,17 @@ enum FairProjectFilter {
   final String label;
 }
 
+/// Keeps head-to-head projects out of the standard, per-project evaluation list.
+List<FairProjectModel> projectsOutsideHeadToHeadCategory({
+  required List<FairProjectModel> projects,
+  required String? headToHeadCategoryId,
+}) {
+  if (headToHeadCategoryId == null) return projects;
+  return projects
+      .where((project) => project.categoryId != headToHeadCategoryId)
+      .toList(growable: false);
+}
+
 /// Qué proyectos entran en cada filtro.
 ///
 /// `submittedIds` sale de `myEvaluationsProvider`; mientras ese endpoint no ha

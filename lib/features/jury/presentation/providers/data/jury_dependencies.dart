@@ -28,7 +28,8 @@ String describeJuryError(Object error) {
         'sendtimeout' ||
         'receivetimeout' =>
           'La solicitud tardó demasiado. Comprueba tu conexión e inténtalo de nuevo.',
-        'connectionerror' || 'badcertificate' =>
+        'connectionerror' ||
+        'badcertificate' =>
           'No pudimos conectar. Revisa tu conexión e inténtalo de nuevo.',
         _ => 'No se pudo completar la operación. Inténtalo de nuevo.',
       };
@@ -61,8 +62,7 @@ String describeJuryError(Object error) {
   return 'No se pudo completar la operación.';
 }
 
-const alreadyVotedMessage =
-    'Ya registraste tu voto oficial en esta categoría.';
+const alreadyVotedMessage = 'Ya registraste tu voto oficial en esta categoría.';
 
 /// El 409 de voto repetido trae un texto claro. El resto sigue oculto.
 String? alreadyVotedCopy(String message) {
@@ -90,7 +90,9 @@ JuryRubricGate? juryRubricGate(String? message) {
 /// El 409 de horario trae un texto claro. El resto de los 409 sigue oculto.
 String? _fairScheduleMessage(String message) {
   final text = message.toLowerCase();
-  if (text.contains('cuando inicia la feria') ||
+  if (text.contains('aún no es el momento') ||
+      text.contains('espera a que la feria empiece') ||
+      text.contains('cuando inicia la feria') ||
       text.contains('mientras la feria está abierta')) {
     return 'Aún no es el momento. Espera a que la feria empiece.';
   }

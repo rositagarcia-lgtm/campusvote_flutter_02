@@ -2,9 +2,11 @@ import 'package:campusvote_flutter/core/di/core_providers.dart';
 import 'package:campusvote_flutter/core/storage/local_storage.dart';
 import 'package:campusvote_flutter/core/theme/app_theme.dart';
 import 'package:campusvote_flutter/features/jury/data/models/jury_models.dart';
+import 'package:campusvote_flutter/features/jury/data/datasources/jury_remote_datasource.dart';
 import 'package:campusvote_flutter/features/jury/domain/repositories/jury_repository.dart';
 import 'package:campusvote_flutter/features/jury/presentation/head_to_head/head_to_head_evaluation_page.dart';
 import 'package:campusvote_flutter/features/jury/presentation/providers/jury_providers.dart';
+import 'package:campusvote_flutter/features/jury/presentation/widgets/rubric_availability_refresh.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -12,6 +14,42 @@ import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  testWidgets('retries both rubrics automatically when the fair opens',
+      (tester) async {
+    final opensAt = DateTime.now().add(const Duration(seconds: 30));
+    final repository = _DuelRepository(opensAt: opensAt);
+    await _pumpDuel(
+      tester,
+      repository,
+      assignment: FairAssignmentModel(
+        fairId: 'fair-1',
+        organizationId: 'org-1',
+        name: 'Feria',
+        description: '',
+        status: FairStatus.open,
+        startsAt: opensAt,
+      ),
+    );
+
+    expect(find.text('No se pudo cargar la rúbrica'), findsOneWidget);
+    expect(
+      tester
+          .widget<RubricAvailabilityRefresh>(
+            find.byType(RubricAvailabilityRefresh),
+          )
+          .opensAt,
+      opensAt,
+    );
+    expect(repository.rubricRequests, 2);
+
+    await tester.pump(const Duration(seconds: 34));
+    await tester.pumpAndSettle();
+
+    expect(repository.rubricRequests, 4);
+    expect(find.text('Criterio Grupo 1'), findsOneWidget);
+    expect(find.text('Criterio Grupo 2'), findsNothing);
+  });
+
   testWidgets('renders the versus scoreboard and switches mobile checklists',
       (tester) async {
     final repository = _DuelRepository();
@@ -97,6 +135,7 @@ Future<void> _pumpDuel(
   WidgetTester tester,
   _DuelRepository repository, {
   Size size = const Size(390, 844),
+  FairAssignmentModel? assignment,
 }) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
@@ -132,6 +171,7 @@ Future<void> _pumpDuel(
       overrides: [
         localStorageProvider.overrideWithValue(storage),
         juryRepositoryProvider.overrideWithValue(repository),
+        juryFairAssignmentProvider('fair-1').overrideWith((ref) => assignment),
       ],
       child: MaterialApp.router(
         theme: AppTheme.light(),
@@ -163,10 +203,13 @@ Future<void> _confirmDuelSubmission(WidgetTester tester) async {
 }
 
 class _DuelRepository implements JuryRepository {
-  _DuelRepository({this.failProjectIdOnce});
+  _DuelRepository({this.failProjectIdOnce, this.opensAt});
 
   final String? failProjectIdOnce;
+  final DateTime? opensAt;
   bool _failedOnce = false;
+  int rubricRequests = 0;
+  final _rejectedBeforeOpening = <String>{};
   final finalizedProjects = <String>[];
   final _projects = const [
     FairProjectModel(
@@ -243,8 +286,16 @@ class _DuelRepository implements JuryRepository {
   Future<RubricEvaluationModel> getProjectRubric(
     String fairId,
     String projectId,
-  ) async =>
-      _evaluation(projectId);
+  ) async {
+    rubricRequests++;
+    if (opensAt != null && _rejectedBeforeOpening.add(projectId)) {
+      throw const JuryApiException(
+        'Aún no es el momento. Espera a que la feria empiece.',
+        statusCode: 409,
+      );
+    }
+    return _evaluation(projectId);
+  }
 
   @override
   Future<RubricEvaluationModel> saveProjectRubric(

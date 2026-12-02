@@ -2,7 +2,9 @@ import 'package:campusvote_flutter/core/di/core_providers.dart';
 import 'package:campusvote_flutter/core/storage/local_storage.dart';
 import 'package:campusvote_flutter/core/theme/app_theme.dart';
 import 'package:campusvote_flutter/features/jury/data/models/jury_models.dart';
+import 'package:campusvote_flutter/features/jury/presentation/providers/jury_voting_status_provider.dart';
 import 'package:campusvote_flutter/features/jury/presentation/widgets/jury_fair_card.dart';
+import 'package:campusvote_flutter/features/jury/presentation/widgets/fair_phase_countdown.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +99,62 @@ void main() {
     await tester.tap(find.text('Abrir feria'));
     await tester.pumpAndSettle();
     expect(find.text('Detalle de feria'), findsOneWidget);
+  });
+
+  testWidgets('actualiza la fase automáticamente al llegar la hora de apertura',
+      (tester) async {
+    var statusRequests = 0;
+    final opensAt = DateTime.now().add(const Duration(seconds: 2));
+    const status = VotingStatusModel(
+      fairId: 'fair-preview',
+      fairStatus: FairStatus.open,
+      hasVoted: false,
+    );
+    final storage = await _storage();
+
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        localStorageProvider.overrideWithValue(storage),
+        juryVotingStatusProvider('fair-preview').overrideWith((ref) async {
+          statusRequests++;
+          return status;
+        }),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        home: Scaffold(
+          body: Column(
+            children: [
+              FairPhaseCountdown(
+                fair: FairAssignmentModel(
+                  fairId: 'fair-preview',
+                  organizationId: 'org-1',
+                  name: 'Feria',
+                  description: '',
+                  status: FairStatus.open,
+                  phase: JuryPhase.preview,
+                  startsAt: opensAt,
+                ),
+              ),
+              Consumer(
+                builder: (context, ref, _) {
+                  ref.watch(juryVotingStatusProvider('fair-preview'));
+                  return const SizedBox.shrink();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    expect(statusRequests, 1);
+
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump();
+
+    expect(statusRequests, 2);
+    await tester.pumpWidget(const SizedBox.shrink());
   });
 }
 

@@ -24,11 +24,23 @@ class RubricFormController extends StateNotifier<RubricFormState> {
   final Ref _ref;
   final RubricArgs args;
 
+  Future<void>? _loadRequest;
+
   JuryRepository get _repo => _ref.read(juryRepositoryProvider);
 
   /// Precarga la hoja del backend y arma `answers` con TODOS los criterios
   /// activos (marcados o no), que es lo que el PUT exige al finalizar.
-  Future<void> load() async {
+  Future<void> load() {
+    final current = _loadRequest;
+    if (current != null) return current;
+    final request = _load();
+    _loadRequest = request;
+    return request.whenComplete(() {
+      if (identical(_loadRequest, request)) _loadRequest = null;
+    });
+  }
+
+  Future<void> _load() async {
     state = state.copyWith(
       loading: true,
       clearError: true,
